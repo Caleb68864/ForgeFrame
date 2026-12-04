@@ -31,3 +31,7 @@ tests/fixtures/media_generated/greenscreen_reporter_720_frame_*.png
 graphify-out/
 kdenlive-check-pack/
 kdenlive-chain-experiment/
+
+# Luna spec runner output
+project/specs/state/
+project/specs/logs/

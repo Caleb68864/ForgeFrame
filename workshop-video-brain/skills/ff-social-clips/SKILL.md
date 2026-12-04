@@ -81,13 +81,14 @@ This writes to `reports/social/`:
 Then render them (the manifest alone renders nothing):
 
 ```
-media_render_social_clips(source="<the video the transcript came from>",
+media_render_social_clips(workspace_path="<workspace>",
                           manifest_path="<workspace>/reports/social/clips_manifest.json",
                           mode="smart")
 ```
 
-`source` must be the file the clip times refer to (the manifest's `source_video`
-is the media folder, and with several source clips the times are ambiguous).
+`source` is optional when the manifest names one file or exactly one video is in
+`media/raw`; with several videos, pass `source` explicitly. `focus_keyframes` on
+`media_reframe` lets you manually key a moving focus for a one-off reframe.
 Modes: `smart` (auto focus on motion/detail), `crop` (manual `focus_x`),
 `pad` (letterbox), `blur` (blurred fill). One-off reframes: `media_reframe`.
 

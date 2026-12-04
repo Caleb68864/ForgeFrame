@@ -49,16 +49,18 @@ def build_command(
     *,
     threshold_linear: float,
     margin_seconds: float,
-    temp_dir: Path | str,
 ) -> list[str]:
-    """Build the analysis-only command; ``--export v3`` is what writes the cut list."""
+    """Build the analysis-only command; ``--export v3`` is what writes the cut list.
+
+    No ``--temp-dir``: auto-editor 31.x removed it (``Unknown option``). The scratch
+    directory goes in through ``TMPDIR`` instead, which every version honours.
+    """
     return [
         str(binary), str(source),
         "--edit", f"audio:threshold={threshold_linear:.6f}",
         "--margin", f"{margin_seconds:g}s",
         "--export", "v3",
         "-o", str(out_v3),
-        "--temp-dir", str(temp_dir),
         "--progress", "none",
         "--no-open",
     ]
@@ -82,11 +84,12 @@ def run_v3(source: Path, *, threshold_db: float = -30.0, margin_seconds: float =
             binary, source, out_v3,
             threshold_linear=10 ** (threshold_db / 20),
             margin_seconds=margin_seconds,
-            temp_dir=work_dir,
         )
+        work_dir.mkdir()
         proc = subprocess.run(
             command, capture_output=True, text=True, check=False,
             timeout=ANALYSIS_TIMEOUT_SECONDS,
+            env={**os.environ, "TMPDIR": str(work_dir)},
         )
         if proc.returncode != 0:
             raise AutoEditorError(

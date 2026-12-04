@@ -117,9 +117,7 @@ never write into protected trees):
   (at a time, clamped, or auto via ffmpeg's `thumbnail` filter).
 - **Done 2026-11-22** (prompt 33): `media_reframe` (9:16 / 1:1 / 4:5 / 16:9; smart, crop,
   pad, blur; smart focus from motion + detail energy in pure Python) and
-  `media_render_social_clips` (renders `social_generate_package` output). Known gaps: the
-  manifest's `source_video` is the media folder and times are ambiguous across several
-  transcripts, so the tool takes an explicit source; focus is static (no tracking).
+  `media_render_social_clips` (renders `social_generate_package` output). Known gaps: source inference now uses only a manifest-named file or a sole video in `media/raw`, and `media_reframe` supports manual keyed focus; automatic tracking and keyframes in `media_render_social_clips` are not implemented.
 - **Done 2026-11-22** (prompt 34): `audio_mix_music` (music bed with side-chain ducking on
   files; strong preset measured 9.5 dB) and the file fade as `audio_fade_file` (`audio_fade`
   is already the timeline-clip tool).

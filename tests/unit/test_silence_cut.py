@@ -55,7 +55,7 @@ def test_malformed_cut_list_raises():
 
 def test_build_command_flags():
     command = build_command("/b/auto-editor", "/s.mp4", "/t/cut.v3",
-                            threshold_linear=10 ** (-30 / 20), margin_seconds=0.2, temp_dir="/t/w")
+                            threshold_linear=10 ** (-30 / 20), margin_seconds=0.2)
     joined = " ".join(command)
     assert "--export v3" in joined
     assert "--progress none" in joined
@@ -63,6 +63,8 @@ def test_build_command_flags():
     assert "audio:threshold=0.0316" in joined
     assert "--margin 0.2s" in joined
     assert "kdenlive" not in joined
+    # auto-editor 31.x rejects --temp-dir as an unknown option.
+    assert "--temp-dir" not in command
 
 
 def test_build_cut_filter_exact_string():

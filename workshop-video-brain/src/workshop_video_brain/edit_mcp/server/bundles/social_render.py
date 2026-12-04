@@ -15,17 +15,20 @@ from workshop_video_brain.edit_mcp.server.errors import (
     tool_guard,
 )
 from workshop_video_brain.edit_mcp.server.tools_helpers import _ok
+from workshop_video_brain.edit_mcp.pipelines.social_source import infer_source
 
 
 @mcp.tool()
 @tool_guard
-def media_render_social_clips(source: str, manifest_path: str, output_dir: str = "", aspect: str = "",
+def media_render_social_clips(source: str = "", manifest_path: str = "", output_dir: str = "", aspect: str = "",
                               mode: str = "smart", clip_indices: str = "", height: int = 0,
-                              overwrite: bool = False) -> dict:
-    """Cut and reframe every clip in ``reports/social/clips_manifest.json`` from ``source``.
+                              overwrite: bool = False, workspace_path: str = "") -> dict:
+    """Cut and reframe every clip in ``reports/social/clips_manifest.json``.
 
-    ``source`` is the video the manifest's times refer to (the manifest's own
-    ``source_video`` is a folder, so it is not used). ``aspect`` "" uses each
+    ``source`` is optional. When omitted, an existing file named by manifest clips
+    is used if all such files agree; otherwise the sole video directly in
+    ``<workspace>/media/raw`` is used. ``workspace_path`` supplies the workspace
+    when ``manifest_path`` is omitted. ``aspect`` "" uses each
     clip's ``aspect_ratio``; ``mode`` as in ``media_reframe``; ``clip_indices``
     an optional JSON list. Clips starting past the end are ``skipped``; a clip
     that fails is listed under ``failed`` and the rest still render.
@@ -35,9 +38,12 @@ def media_render_social_clips(source: str, manifest_path: str, output_dir: str =
     from workshop_video_brain.edit_mcp.pipelines.reframe import reframe_file
     from workshop_video_brain.edit_mcp.server.bundles._pipeline_errors import cleanup_partial_output
 
-    src = source_path(source)
-    if isinstance(src, dict):
-        return src
+    if not manifest_path:
+        if workspace_path:
+            manifest_path = str(Path(workspace_path) / "reports" / "social" / "clips_manifest.json")
+        else:
+            return invalid_input("manifest_path or workspace_path is required",
+                                 "Pass manifest_path or workspace_path.")
     manifest = Path(manifest_path)
     if not manifest.is_file():
         return missing_file(str(manifest), "manifest")
@@ -47,6 +53,16 @@ def media_render_social_clips(source: str, manifest_path: str, output_dir: str =
         return bad_json_param("manifest_path", "a clips_manifest.json list", str(manifest))
     if not isinstance(clips, list):
         return invalid_input("The manifest must be a JSON list of clips", "Point at reports/social/clips_manifest.json.")
+    source_inferred = not bool(source)
+    if source_inferred:
+        try:
+            src = infer_source(manifest, clips)
+        except ValueError as exc:
+            return invalid_input(str(exc), "Pass source=<the video the transcript came from>.")
+    else:
+        src = source_path(source)
+        if isinstance(src, dict):
+            return src
     indices = list(range(len(clips)))
     if clip_indices:
         try:
@@ -84,4 +100,5 @@ def media_render_social_clips(source: str, manifest_path: str, output_dir: str =
     if failed and not rendered and not skipped:
         return err(f"Every clip failed to render ({len(failed)})", suggestion="See 'failed' for each clip's reason.",
                    error_type="operation_failed", failed=failed)
-    return _ok({"rendered": rendered, "skipped": skipped, "failed": failed})
+    return _ok({"rendered": rendered, "skipped": skipped, "failed": failed,
+                "source": str(src), "source_inferred": source_inferred})

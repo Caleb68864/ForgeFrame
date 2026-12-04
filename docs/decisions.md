@@ -239,3 +239,21 @@
 - Decision (by agent, owner may revisit): every melt / MLT-bindings subprocess gets `QT_QPA_PLATFORM=offscreen` when there is no display and no Qt platform is already chosen (`adapters/mlt/display.mlt_env`). Measured on melt 7.42.0: the offscreen title frame equals the `xvfb-run` frame exactly (mean difference 0.0). Output that still carries the Qt refusal is a failed render (`missing_dependency`, suggesting `xvfb-run -a`), for MLT builds that do not accept offscreen. `wvb doctor` probes it (`mlt_qt`, feature `timeline_render_qt`).
 - Rejected: wrapping melt in `xvfb-run`. It needs another package, and it is a shell script: a timeout kills the script and leaves melt and Xvfb running.
 
+## 2026-12-04 — reframe focus keyframes are manual
+
+- Decision: `focus_keyframes` are manual, linearly interpolated focus points; `smart` with keyframes uses crop mode. Missing `y` uses 0.5, and an empty string preserves static focus behavior.
+- Rejected: automatic subject tracking; it is outside this implementation.
+- Watch: keyframes apply to `media_reframe`, not `media_render_social_clips`. `focus_expression` sorts points and raises `ValueError` for an empty list; duplicate-time errors report the sorted key index. Reverse by removing the sort or changing empty-input behavior; retain original indices during sorting and report those instead; remove the parameter; require `y` or change empty-string handling in the parser/tool.
+
+## 2026-12-04 — social source inference stays narrow
+
+- Decision: infer only from a manifest-named source file or the sole direct video in `media/raw`; ambiguity remains an error. A truthy source string counts as supplied.
+- Rejected: guessing among multiple media files based on transcript spans.
+- Watch: explicit source calls retain prior behavior. Reverse by making `source` required; change the source-presence check.
+
+## 2026-12-04 — beat montage renders rotating source ranges
+
+- Decision: `media_beat_montage` outputs a rendered file, rotates sources by segment index, advances per-source cursors and wraps them to zero when needed. A supplied total sets the endpoint, including extension past the last beat; music is the only audio.
+- Rejected: a Kdenlive timeline montage or retaining source audio.
+- Watch: real-music beat detection was not verified. Reverse by changing `plan_montage` endpoint handling and its tests; change cursor assignment in `plan_montage`; change `build_montage_graph` and `render_montage`; adjust validation in `media_beat_montage`.
+

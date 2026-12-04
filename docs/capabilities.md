@@ -2,7 +2,7 @@
 
 Generated with `wvb capabilities --markdown`. Registration metadata is the source of truth.
 
-278 MCP tools; 21 skills.
+279 MCP tools; 21 skills.
 
 ## Skills
 
@@ -173,6 +173,7 @@ Generated with `wvb capabilities --markdown`. Registration metadata is the sourc
 | mask_set | compositing_masking | Insert a mask filter at the top of a clip's effect stack. |
 | mask_set_from_file | shape_alpha_mask | Insert a Shape Alpha (``shape``) filter consuming an external matte file. |
 | mask_set_shape | compositing_masking | Insert a rotoscoping mask with a shape-derived spline at the top of a stack. |
+| media_beat_montage | media_beat_montage | Render a montage from source videos using selected music beats as cut points. |
 | media_burn_subtitles | subtitle_files | Burn subtitles (srt/vtt/json) into a video file; ``style`` JSON as in ``subtitle_restyle``. |
 | media_check_vfr | workspace_media | Check video files for variable frame rate (VFR): a whole workspace, or one file. |
 | media_concat | media_concat | Join media files end to end into one file. |
@@ -184,7 +185,7 @@ Generated with `wvb capabilities --markdown`. Registration metadata is the sourc
 | media_list_assets | workspace_media | List media assets found in the workspace media/raw directory. |
 | media_reframe | media_reframe | Reframe to ``aspect`` 9:16, 1:1, 4:5 or 16:9. |
 | media_remove_silence | media_remove_silence | Write a tightened copy of an audio or video file with its silence cut out. |
-| media_render_social_clips | social_render | Cut and reframe every clip in ``reports/social/clips_manifest.json`` from ``source``. |
+| media_render_social_clips | social_render | Cut and reframe every clip in ``reports/social/clips_manifest.json``. |
 | media_rotate_flip | media_rotate_flip | Rotate clockwise (``rotate`` 90/180/270) and/or mirror (``flip`` horizontal/vertical/both). |
 | media_segment_at_silence | silence_segment | Split a long recording into per-take files at detected silences. |
 | media_silence_keep_ranges | media_remove_silence | Report which source seconds silence removal would keep, without rendering. |
