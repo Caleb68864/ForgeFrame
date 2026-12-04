@@ -157,7 +157,7 @@ For the same clip published to multiple platforms, the production order is:
 3. Export for standard YouTube and Twitter in 16:9
 4. Export for Instagram feed in 1:1 if needed
 
-> **ForgeFrame:** `social_generate_package` picks the clips and writes `reports/social/clips_manifest.json`; `media_render_social_clips source=<the original video> manifest_path=...` then cuts and reframes each one. For a single file, `media_reframe source=... aspect=9:16`. Four modes:
+> **ForgeFrame:** `social_generate_package` picks clips and writes `reports/social/clips_manifest.json`; `media_render_social_clips workspace_path=... manifest_path=...` cuts and reframes them. `source` is optional when the manifest names one file or exactly one video is in `media/raw`; with several videos, pass it explicitly. For a single file, `media_reframe source=... aspect=9:16`; `focus_keyframes` can manually follow a moving subject. Use `media_beat_montage` for a music-driven cut of several clips. Four modes:
 >
 > | Mode | What it does | Use when |
 > |---|---|---|
@@ -166,7 +166,7 @@ For the same clip published to multiple platforms, the production order is:
 > | `pad` | fits the whole frame, letterboxed | nothing may be cut off (a screen recording) |
 > | `blur` | fits the whole frame over a blurred, zoomed copy | like `pad`, without black bars |
 >
-> Focus is static per clip; it does not track a subject that crosses the frame.
+> Focus is static unless you supply manual `focus_keyframes` to `media_reframe`; this does not automatically track a subject over time.
 
 Do not try to find a single crop that works for all three. You will compromise every platform. The right approach is platform-specific exports from the same clip edit.
 

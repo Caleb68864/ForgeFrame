@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import probe_media
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.runner import ANALYSIS_TIMEOUT_SECONDS, run_ffmpeg
 from workshop_video_brain.edit_mcp.pipelines.media_files import ENCODE_AUDIO_ARGS, ENCODE_VIDEO_ARGS, has_audio, require_streams
+
+if TYPE_CHECKING:
+    from workshop_video_brain.edit_mcp.pipelines.reframe_keyframes import FocusKey
 
 ASPECTS = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
 MODES = ("crop", "smart", "pad", "blur")
@@ -129,9 +133,16 @@ def analyse_focus(source: Path, start: float = 0.0, duration: float | None = Non
 
 def reframe_file(source: Path, output: Path, aspect: str = "9:16", mode: str = "smart", focus_x: float = 0.5,
                  focus_y: float = 0.5, height: int = 0, start: float = 0.0, duration: float | None = None,
-                 pad_color: str = "black") -> dict:
+                 pad_color: str = "black", focus_keyframes: tuple[FocusKey, ...] | None = None) -> dict:
+    if focus_keyframes is not None and mode not in ("crop", "smart"):
+        raise ValueError("focus_keyframes only work with mode crop (or smart)")
     if mode not in MODES:
         raise ValueError(f"mode must be one of {', '.join(MODES)}, got {mode!r}")
+    if focus_keyframes:
+        from workshop_video_brain.edit_mcp.pipelines.reframe_keyframes import crop_filter_keyframed
+
+        focus_x, focus_y = focus_keyframes[0].x, focus_keyframes[0].y
+        mode = "crop"
     out_w, out_h = target_size(aspect, height)
     asset = probe_media(source)
     require_streams(asset, video=True)
@@ -139,7 +150,10 @@ def reframe_file(source: Path, output: Path, aspect: str = "9:16", mode: str = "
         raise ValueError(f"start {start:.3f}s is past the end of the source ({asset.duration_seconds:.3f}s)")
     if mode == "smart":
         focus_x, focus_y, _aw, _ah = analyse_focus(source, start, duration, out_w=out_w, out_h=out_h)
-    vf = filter_for(mode, asset.width, asset.height, out_w, out_h, focus_x, focus_y, pad_color)
+    if focus_keyframes:
+        vf = crop_filter_keyframed(asset.width, asset.height, out_w, out_h, focus_keyframes)
+    else:
+        vf = filter_for(mode, asset.width, asset.height, out_w, out_h, focus_x, focus_y, pad_color)
     args = (["-t", f"{duration:.3f}"] if duration else [])
     if mode == "blur":
         args += ["-filter_complex", f"[0:v]{vf}[v]", "-map", "[v]"]
@@ -151,4 +165,4 @@ def reframe_file(source: Path, output: Path, aspect: str = "9:16", mode: str = "
     result = run_ffmpeg(args, source, output, overwrite=True, pre_input_args=["-hide_banner", "-ss", f"{start:.3f}"])
     crop = crop_box(asset.width, asset.height, out_w, out_h, focus_x, focus_y) if mode in ("crop", "smart") else None
     return {"result": result, "mode": mode, "focus_x": round(focus_x, 3), "focus_y": round(focus_y, 3),
-            "crop": crop, "out_size": (out_w, out_h)}
+            "crop": crop, "out_size": (out_w, out_h), "focus_keyframes": len(focus_keyframes or ())}

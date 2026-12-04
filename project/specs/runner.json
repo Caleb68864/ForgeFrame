@@ -1,0 +1,18 @@
+{
+  "test_command": [
+    "/home/caleb/Projects/ForgeFrame/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "--tb=short",
+    "-p",
+    "no:cacheprovider",
+    "-o",
+    "testpaths=tests/unit"
+  ],
+  "test_env": {
+    "PYTHONPATH": "/home/caleb/Projects/ForgeFrame-luna/workshop-video-brain/src:/home/caleb/Projects/ForgeFrame-luna",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "integration_paths": "the files named under \"File ownership\" in `project/specs/README.md` (new modules `reframe_keyframes.py`, `social_source.py`, `beat_montage.py`, `reframe.py`, the bundles `media_reframe.py`, `social_render.py`, `media_beat_montage.py`, and the new test files listed there). Never edit any other existing source or test file"
+}
