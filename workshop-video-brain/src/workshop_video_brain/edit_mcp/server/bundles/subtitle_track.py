@@ -39,7 +39,9 @@ from workshop_video_brain.edit_mcp.adapters.kdenlive.serializer import (
     serialize_project,
 )
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.runner import run_ffmpeg
+from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import probe_media
 from workshop_video_brain.edit_mcp.pipelines import subtitle_track as st
+from workshop_video_brain.edit_mcp.pipelines import caption_ass, caption_burn
 from workshop_video_brain.edit_mcp.pipelines._common import escape_filter_path
 from workshop_video_brain.workspace import create_snapshot
 
@@ -205,6 +207,8 @@ def subtitles_burn_in(
     srt_path: str = "",
     style=None,
     output_name: str = "",
+    caption_preset: str = "",
+    transcript_path: str = "",
 ) -> dict:
     """Burn subtitles into a delivered media file (media/processed/).
 
@@ -221,6 +225,8 @@ def subtitles_burn_in(
         style: Optional styling (see ``subtitles_attach``).
         output_name: Output filename under media/processed/ (default
             ``{stem}_subtitled.mp4``).
+        caption_preset: Optional word-caption preset (classic, pop, or sweep).
+        transcript_path: Word-timed transcript path, relative to the workspace.
 
     Returns a success dict with the burned output path.
     """
@@ -233,8 +239,30 @@ def subtitles_burn_in(
         if not shutil.which("ffmpeg"):
             return missing_binary("ffmpeg", "apt install ffmpeg (Debian/Ubuntu) or brew install ffmpeg (macOS).")
 
-        srt = _resolve_srt(workspace_path, srt_path)
-        subtitle_style = st.SubtitleStyle.from_input(style)
+        caption_mode = bool(caption_preset)
+        srt = None
+        words = None
+        if caption_mode:
+            try:
+                preset = caption_ass.get_preset(caption_preset)
+            except ValueError as exc:
+                return invalid_input(str(exc), suggestion="Use one of classic, pop, or sweep.")
+            if not transcript_path:
+                return invalid_input("transcript_path is required when caption_preset is set",
+                                     suggestion=("Pass a word-timed transcript path under the workspace."))
+            transcript = Path(transcript_path)
+            if not transcript.is_absolute():
+                transcript = ws / transcript
+            if not transcript.exists():
+                return err(f"Transcript file not found: {transcript_path}", error_type="missing_file")
+            try:
+                words = caption_burn.load_caption_words(transcript)
+            except ValueError as exc:
+                return invalid_input(str(exc), suggestion="Pass a transcript with word timings.")
+            subtitle_style = None
+        else:
+            srt = _resolve_srt(workspace_path, srt_path)
+            subtitle_style = st.SubtitleStyle.from_input(style)
 
         # Resolve the source: project -> render to mp4; media -> use directly.
         if project_file_or_media and project_file_or_media.endswith(".kdenlive"):
@@ -256,10 +284,11 @@ def subtitles_burn_in(
             tmpdir = Path(tmp)
             # ASS sidecar with styling baked in.
             ass_path = tmpdir / "subs.ass"
-            ass_path.write_text(
-                st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style),
-                encoding="utf-8",
-            )
+            if not caption_mode:
+                ass_path.write_text(
+                    st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style),
+                    encoding="utf-8",
+                )
 
             if source_kind == "project":
                 if not shutil.which("melt"):
@@ -311,6 +340,11 @@ def subtitles_burn_in(
             else:
                 media_input = source
 
+            if caption_mode:
+                ass_path.write_text(
+                    _word_caption_ass(words, preset.name.lower(), media_input), encoding="utf-8"
+                )
+
             stem = (source if source_kind == "media" else source).stem
             out_name = output_name or f"{stem}_subtitled.mp4"
             out_path = processed / out_name
@@ -331,12 +365,26 @@ def subtitles_burn_in(
                 "output_path": str(out_path),
                 "source": str(source),
                 "source_kind": source_kind,
-                "srt_path": str(srt),
                 "styled": subtitle_style is not None,
+                **(
+                    {"caption_preset": preset.name.lower(), "word_count": len(words)}
+                    if caption_mode
+                    else {"srt_path": str(srt)}
+                ),
             }
         )
     except (ValueError, FileNotFoundError) as exc:
         return invalid_input(str(exc), suggestion="Check workspace_path exists and is a directory, and that any project_file resolves under it.")
+
+
+def _word_caption_ass(words: list[caption_ass.CaptionWord], preset: str, media_input: Path) -> str:
+    """Create word-caption ASS using source dimensions when probing succeeds."""
+    try:
+        asset = probe_media(media_input)
+        width, height = asset.width or 1080, asset.height or 1920
+    except Exception:
+        width, height = 1080, 1920
+    return caption_ass.words_to_ass(words, preset, width, height)
 
 
 def _project_frame_count(project_path: Path) -> int:

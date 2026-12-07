@@ -22,7 +22,7 @@ from workshop_video_brain.edit_mcp.pipelines.social_source import infer_source
 @tool_guard
 def media_render_social_clips(source: str = "", manifest_path: str = "", output_dir: str = "", aspect: str = "",
                               mode: str = "smart", clip_indices: str = "", height: int = 0,
-                              overwrite: bool = False, workspace_path: str = "") -> dict:
+                              overwrite: bool = False, workspace_path: str = "", caption_preset: str = "") -> dict:
     """Cut and reframe every clip in ``reports/social/clips_manifest.json``.
 
     ``source`` is optional. When omitted, an existing file named by manifest clips
@@ -32,8 +32,12 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
     clip's ``aspect_ratio``; ``mode`` as in ``media_reframe``; ``clip_indices``
     an optional JSON list. Clips starting past the end are ``skipped``; a clip
     that fails is listed under ``failed`` and the rest still render.
+    ``caption_preset`` optionally burns word captions from workspace transcripts.
     """
     from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import probe_media
+    import os
+    import tempfile
+    from workshop_video_brain.edit_mcp.pipelines import caption_ass, caption_burn, social_captions
     from workshop_video_brain.edit_mcp.pipelines.media_files import output_summary, resolve_output
     from workshop_video_brain.edit_mcp.pipelines.reframe import reframe_file
     from workshop_video_brain.edit_mcp.server.bundles._pipeline_errors import cleanup_partial_output
@@ -53,6 +57,22 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
         return bad_json_param("manifest_path", "a clips_manifest.json list", str(manifest))
     if not isinstance(clips, list):
         return invalid_input("The manifest must be a JSON list of clips", "Point at reports/social/clips_manifest.json.")
+    words = None
+    caption_workspace = None
+    if caption_preset:
+        try:
+            caption_ass.get_preset(caption_preset)
+        except ValueError as exc:
+            return invalid_input(str(exc), "Use one of the available caption presets.")
+        from workshop_video_brain.edit_mcp.pipelines.social_source import workspace_for_manifest
+        caption_workspace = Path(workspace_path) if workspace_path else workspace_for_manifest(manifest)
+        if caption_workspace is None:
+            return invalid_input("captions need a workspace with transcripts; pass workspace_path",
+                                 "Pass workspace_path or use a manifest under reports/social/.")
+        words = social_captions.workspace_words(caption_workspace)
+        if not words:
+            return invalid_input(f"no word-timed transcript found under {caption_workspace}/transcripts",
+                                 "Add a word-timed transcript to the workspace transcripts folder.")
     source_inferred = not bool(source)
     if source_inferred:
         try:
@@ -92,13 +112,43 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
                                 height=height, start=start, duration=end - start)
             if not done["result"].success:
                 raise RuntimeError(done["result"].stderr_tail or "ffmpeg failed")
-            rendered.append({**output_summary(out), "index": i, "clip_id": clip_id, "title": clip.get("title", ""),
-                             "focus_x": done["focus_x"]})
+            record = {**output_summary(out), "index": i, "clip_id": clip_id, "title": clip.get("title", ""),
+                      "focus_x": done["focus_x"]}
+            if caption_preset:
+                asset = probe_media(out)
+                ass_text = caption_burn.captions_ass_for_clip(words, caption_preset, asset.width, asset.height,
+                                                              start, end)
+                if any(line.startswith("Dialogue:") for line in ass_text.splitlines()):
+                    with tempfile.TemporaryDirectory(prefix="wvb-social-captions-") as temp_dir:
+                        ass_path = Path(temp_dir) / "captions.ass"
+                        ass_path.write_text(ass_text, encoding="utf-8")
+                        tmp_out = out.with_name(f"{out.stem}.captioned.tmp{out.suffix}")
+                        try:
+                            burn_result = caption_burn.burn_captions(out, ass_path, tmp_out)
+                            if burn_result.success:
+                                os.replace(tmp_out, out)
+                                record.update(output_summary(out))
+                                record["captions"] = True
+                            else:
+                                error = burn_result.stderr_tail or "caption burn failed"
+                                tmp_out.unlink(missing_ok=True)
+                                record["captions"] = False
+                                record["caption_error"] = error[:200]
+                        except Exception as exc:
+                            tmp_out.unlink(missing_ok=True)
+                            record["captions"] = False
+                            record["caption_error"] = str(exc)[:200]
+                else:
+                    record["captions"] = False
+            rendered.append(record)
         except (ValueError, RuntimeError) as exc:
             cleanup_partial_output(out)
             failed.append({"index": i, "clip_id": clip_id, "error": str(exc)[:300]})
     if failed and not rendered and not skipped:
         return err(f"Every clip failed to render ({len(failed)})", suggestion="See 'failed' for each clip's reason.",
                    error_type="operation_failed", failed=failed)
-    return _ok({"rendered": rendered, "skipped": skipped, "failed": failed,
-                "source": str(src), "source_inferred": source_inferred})
+    result = {"rendered": rendered, "skipped": skipped, "failed": failed,
+              "source": str(src), "source_inferred": source_inferred}
+    if caption_preset:
+        result["caption_preset"] = caption_preset
+    return _ok(result)

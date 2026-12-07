@@ -2,7 +2,7 @@
 
 Generated with `wvb capabilities --markdown`. Registration metadata is the source of truth.
 
-279 MCP tools; 21 skills.
+281 MCP tools; 21 skills.
 
 ## Skills
 
@@ -175,9 +175,11 @@ Generated with `wvb capabilities --markdown`. Registration metadata is the sourc
 | mask_set_shape | compositing_masking | Insert a rotoscoping mask with a shape-derived spline at the top of a stack. |
 | media_beat_montage | media_beat_montage | Render a montage from source videos using selected music beats as cut points. |
 | media_burn_subtitles | subtitle_files | Burn subtitles (srt/vtt/json) into a video file; ``style`` JSON as in ``subtitle_restyle``. |
+| media_captions | media_captions | Burn word-by-word highlighted captions or write a subtitle file. |
 | media_check_vfr | workspace_media | Check video files for variable frame rate (VFR): a whole workspace, or one file. |
 | media_concat | media_concat | Join media files end to end into one file. |
 | media_convert | media_convert | Convert to another container/codec, picked by the output extension (``output_path`` wins over ``format``). |
+| media_cut_fillers | media_cut_fillers | Plan or render cuts for fillers and repeated takes in a transcript. |
 | media_denoise_video | media_denoise_video | Clean up grainy / high-ISO / low-light footage in one call. |
 | media_extract_audio | media_extract_audio | Save the audio of *source* as its own file (wav default; flac, mp3, m4a, aac, ogg, opus). |
 | media_gif | media_gif | A looping GIF (two-pass palette, good colour) or animated WebP of ``seconds`` from ``start_seconds``. |
