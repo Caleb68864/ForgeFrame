@@ -2,7 +2,7 @@
 
 You are implementing exactly one spec (below the divider) in the ForgeFrame repository,
 checked out as a git worktree at `/home/caleb/Projects/ForgeFrame-luna` (branch
-`luna/2026-12-04`). You run unattended: nobody can answer questions. When something
+`luna/2026-12-07-features`). You run unattended: nobody can answer questions. When something
 is ambiguous, choose the smaller, safer, easier-to-reverse reading, write the choice
 down in your report file, and continue. Do not stop to ask.
 
@@ -156,58 +156,39 @@ Use these defaults and list each use under "Decisions" in your report:
   `result["data"]`; an error has `result["status"] == "error"`, a `message` and
   `error_type`.
 - **Existing examples to copy** for real-ffmpeg tool tests: `tests/integration/test_media_reframe.py`
-  (helpers `_ok`, the `CLIP` fixture path `tests/fixtures/media_generated/test_clip_1080p2997_5s.mp4`,
-  a generated box clip) and `tests/unit/test_reframe_pure.py` (pure maths tests).
+  and `tests/integration/test_media_beat_montage.py` (helper `_ok`, generated clips, frame grabs with
+  Pillow). Pure-function tests: `tests/unit/test_beat_montage.py`.
+- **A word-timed transcript in a test** (the shape `transcribe_file` writes and `text_edit.load_transcript`
+  reads; `tests/unit/test_text_edit.py` builds the same thing):
+
+  ```python
+  from uuid import uuid4
+  from workshop_video_brain.core.models.transcript import Transcript, TranscriptSegment, WordTiming
+  words = [WordTiming(word="so", start=0.0, end=0.3), WordTiming(word="um", start=0.5, end=0.8)]
+  tr = Transcript(asset_id=uuid4(), segments=[TranscriptSegment(
+      start_seconds=0.0, end_seconds=0.8, text="so um", words=words)])
+  path.write_text(tr.to_json(), encoding="utf-8")
+  ```
+
+  `text_edit.units_of(transcript)` returns `(units, "word")` when any segment has word timings (units
+  with `end <= start` are dropped) and `(units, "segment")` otherwise.
 - **Generate a small clip with ffmpeg in a test** (`tests/_testkit.make_test_clip(path,
   kind="color", color="red", size=(320, 240), fps=30, duration=3.0, with_audio=False)`).
   `kind="tone"` writes a sine tone: `make_test_clip(tmp_path / "m.mp3", kind="tone", duration=6.0)`.
-- **A moving white box on black** (640x360, 25 fps, 4 s; the box centre moves from
-  x=60 to x=580 at 130 px per second). `drawbox` does not animate its position here, so
-  use `overlay` with an expression in `t`:
-
-  ```python
-  subprocess.run(["ffmpeg", "-v", "error", "-y",
-                  "-f", "lavfi", "-i", "color=c=black:s=640x360:r=25:d=4",
-                  "-f", "lavfi", "-i", "color=c=white:s=40x40:r=25:d=4",
-                  "-filter_complex", "[0][1]overlay=x='40+130*t':y=150",
-                  "-c:v", "libx264", "-pix_fmt", "yuv420p", str(src)],
-                 check=True, capture_output=True, timeout=60)
-  ```
-
-- **Grab one frame and find the white box** (Pillow is installed; import it with
-  `PIL = pytest.importorskip("PIL.Image")` as `test_media_reframe.py` does):
-
-  ```python
-  def white_columns(video: Path, at: float, png: Path) -> tuple[int, int] | None:
-      subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{at}", "-i", str(video),
-                      "-frames:v", "1", str(png)], check=True, capture_output=True, timeout=60)
-      with PIL.open(png) as image:
-          gray = image.convert("L")
-          w, h = gray.size
-          xs = [x for x in range(w) for y in range(0, h, 4) if gray.getpixel((x, y)) > 200]
-      return (min(xs), max(xs)) if xs else None
-  ```
-
-- **ffmpeg per-frame expressions in `crop`**: `crop=w:h:x:y` evaluates `x` and `y`
-  for every frame, with `t` = seconds since the **start of the rendered window**
-  (the pipeline seeks with `-ss` before `-i`, so `t` starts at 0 at `start_seconds`).
-  `w` and `h` are fixed. A comma inside an expression must be written `\,` in the
-  filter string (the string is passed to ffmpeg as one argv element, no shell). Single
-  quote the expression. Example that works:
-  `crop=202:360:'clip(0.3*640-101\,0\,438)':0`.
-- **`drawbox`/`overlay` before `t` exists**: if you ever write a source clip with an
-  expression that is evaluated at configuration time, `t` can be NaN; use `overlay`
-  as above.
-- **Concatenating a source several times**: a filter graph may use each input pad
-  once. To use one file for several segments, pass the same path as several inputs
-  (`run_ffmpeg(..., extra_inputs=[same, same, ...])`; input 0 is `input_path`, then the
-  extra inputs in order). The graph shape that works is in the spec that needs it.
 - **Probe a rendered file in a test**: `from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import probe_media`;
   `asset = probe_media(path)` has `.width`, `.height`, `.fps`, `.duration_seconds`,
   `.channels`, `.audio_codec`. Tool results from the `media_*` tools already include
   `width`, `height`, `duration_seconds`, `has_audio` and `output_path` (see
   `output_summary` in `pipelines/media_files.py`).
 - Tests use `tmp_path` for every file they write. Never write under `tests/fixtures/`.
+
+## Known flaky test (do not touch)
+
+`tests/unit/test_faults_adapter.py::test_large_project_parse_serialize_scales_linearly` is a timing
+benchmark. It flaked under parallel load in the previous queue, when several agents ran suites at the
+same time. If it is the only failure in a complete-suite run, re-run that one test alone once
+(`... pytest tests/unit/test_faults_adapter.py -q -p no:cacheprovider`); if it then passes, it was load, not
+you. Never edit, skip or loosen it; mention it in your report under "Verified facts" if it happened.
 
 ## Closing steps (every spec)
 

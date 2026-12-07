@@ -1,114 +1,116 @@
-# ForgeFrame Luna spec queue (2026-12-04)
+# ForgeFrame Luna spec queue (2026-12-07): filler/retake cutter and word-by-word captions
 
 Written by Claude for unattended Luna runs (`codex-luna/run_specs.py`). Worktree:
-`/home/caleb/Projects/ForgeFrame-luna`, branch `luna/2026-12-04`, cut from `main`
-(`84691eb`, equal to `origin/main` at writing). The main checkout has uncommitted work
-of its own (trim/replay/subtitle code, tests, docs) and must never be touched.
+`/home/caleb/Projects/ForgeFrame-luna`, branch `luna/2026-12-07-features`, cut from `origin/main`
+(`e4f0f8c`, "Merge pull request #24"). The main checkout has uncommitted work of its own and must never be touched.
 
 ```
 python3 /home/caleb/Projects/codex-luna/run_specs.py --repo /home/caleb/Projects/ForgeFrame-luna --dry-run
 python3 /home/caleb/Projects/codex-luna/run_specs.py --repo /home/caleb/Projects/ForgeFrame-luna --jobs 3
 ```
 
-## Where this comes from
+(The author of this queue did not start the runner.) The previous queue's reports and specs were deleted from this branch so stale reports cannot satisfy a spec. `state/` and `logs/` here are gitignored (`.gitignore` lines 36-37).
 
-`docs/ROADMAP.md` section 1 and `OWNER-REVIEW.md` section 7 list one open defect that
-needs no owner input ("Reframe/social: an explicit `source` is required; focus is
-static") and one unfinished idea (prompt 23: "a beat-synced montage built from a list of
-sources"). Everything else in the roadmap is Done, **Blocked on you** (Kdenlive GUI pass,
-`--verify-file`, frame-rate default), **Check by hand** (GUI, live yt-dlp) or **Skip For
-Now**, so it is not queued. Both candidates were re-checked against the code: the
-reframe tool still has `focus_x`/`focus_y` only and `media_render_social_clips` still
-raises "source" as required; `grep -rn "montage"` finds no beat montage.
+## The two owner-approved features
 
-## Test tooling (verified on this machine)
-
-- Interpreter: the main checkout's `.venv` (Python 3.12.15), read-only. The package is
-  installed there in editable mode pointing at the **main** checkout, so `runner.json`
-  sets `PYTHONPATH` to the worktree's `workshop-video-brain/src` and repo root. Proof:
-  `import workshop_video_brain, tests` prints paths under `ForgeFrame-luna/`.
-  (`pyproject.toml` also has `pythonpath = ["workshop-video-brain/src"]`, relative to the
-  pytest root, which is the worktree because the runner runs with `cwd` = the worktree.)
-- Test command: `python -m pytest -q --tb=short -p no:cacheprovider -o testpaths=tests/unit`.
-  With no paths this is the "complete suite" = `tests/unit` only; the runner appends a
-  spec's `Verify:` paths, and explicit paths override `testpaths`, so integration files
-  run only when a spec names them. `tests/integration/external/` (melt, display) is not run.
-- ffmpeg and ffprobe are installed, so the real-ffmpeg integration tests named in the
-  specs run for real. The baseline test count is recorded in the hand-over notes, not here
-  (it goes stale).
+1. **Filler-word and retake cutter.** From word timestamps, find fillers (um, uh, ... and an isolated "like") and
+   repeated/false-start takes (keep the last), plan cuts that leave a fixed pause, list them (dry run) or render the
+   tightened file like `media_remove_silence` does.
+2. **Animated word-by-word captions** (Shorts/Reels style): ASS karaoke from word timestamps, three presets, burned into
+   social clips and workspace videos or written as a `.ass` file. **The look is unverified by a human.**
 
 ## Queue
 
-| Spec | Task | Depends | Locks | Outcome |
-|---|---|---|---|---|
-| `01-reframe-focus-keyframes` | F01 | none | reframe | Pure module: parse/validate focus keyframes, interpolate, build the ffmpeg `crop` filter |
-| `02-reframe-keyframes-wiring` | F02 | 01 | reframe | `media_reframe(focus_keyframes=...)`: a focus that moves over time, real-ffmpeg proof |
-| `03-social-source-inference` | F03 | none | reframe | `media_render_social_clips`: `source` inferred when unambiguous, `workspace_path` accepted |
-| `04-beat-montage` | F04 | none | montage | New `media_beat_montage`: cut several sources to the beat of a music file |
-| `09-fold-reports-and-docs` | F09 | 01-04, `After: all` | | Fold reports into ROADMAP, decisions, capabilities, skill and guide |
+| Spec | Task | Depends | Outcome |
+|---|---|---|---|
+| `01-filler-cut-core` | G01 | none | Pure `plan_cuts` / `keep_ranges` with word-timestamp fixtures |
+| `02-filler-cut-tool` | G02 | 01 | `media_cut_fillers` (dry run + real cut); real-ffmpeg proof |
+| `03-caption-ass-core` | G03 | none | Pure presets and `words_to_ass`; golden ASS text |
+| `04-caption-burn-tool` | G04 | 03 | `media_captions`: burn or write `.ass`; real ffmpeg burn, right duration |
+| `05-burn-in-word-captions` | G05 | 04 | `subtitles_burn_in(caption_preset=, transcript_path=)` |
+| `06-social-package-captions` | G06 | 03 | `social_generate_package(caption_preset=)` writes per-clip `.ass` + manifest `caption_file` |
+| `07-social-render-captions` | G07 | 04, 06 | `media_render_social_clips(caption_preset=)` burns captions into each clip |
+| `08-cli-wiring` | G08 | 02, 04 | `wvb filler-cut`, `wvb captions` |
+| `09-fold-reports-and-docs` | G09 | 01-08, `After: all` | Fold reports into ROADMAP, decisions, capabilities |
 
-Spec 03 shares the `reframe` lock with 01 and 02 because its verify run includes the
-existing `test_media_reframe.py`, which exercises code spec 02 edits.
+Waves: 01 and 03 first; then 02, 04, 06; then 05, 07, 08; then 09. No `Locks:` are needed: every file has one owner.
 
 ## File ownership (one owner per file)
 
-| Path (under `workshop-video-brain/src/workshop_video_brain/edit_mcp/` or `tests/`) | Owner |
+| Path (under `workshop-video-brain/src/workshop_video_brain/` or `tests/`) | Owner |
 |---|---|
-| `pipelines/reframe_keyframes.py`, `tests/unit/test_reframe_keyframes.py` | 01 |
-| `pipelines/reframe.py`, `server/bundles/media_reframe.py`, `tests/unit/test_reframe_keyframes_wiring.py`, `tests/integration/test_reframe_keyframes_render.py` | 02 |
-| `pipelines/social_source.py`, `server/bundles/social_render.py`, `tests/unit/test_social_source.py`, `tests/integration/test_social_source_inference.py` | 03 |
-| `pipelines/beat_montage.py`, `server/bundles/media_beat_montage.py`, `tests/unit/test_beat_montage.py`, `tests/integration/test_media_beat_montage.py` | 04 |
-| `docs/ROADMAP.md`, `docs/decisions.md`, `docs/capabilities.md`, `skills/ff-social-clips/SKILL.md`, `docs/video-editing-guide/16-social-media-repurposing.md`, `docs/plans/2026-10-13-media-mcp-expansion.md`, `vault/wiki/reframe-keyframes-and-beat-montage.md` | 09 |
+| `edit_mcp/pipelines/filler_cut.py`, `tests/unit/test_filler_cut.py` | 01 |
+| `edit_mcp/pipelines/filler_cut_apply.py`, `edit_mcp/server/bundles/media_cut_fillers.py`, `tests/unit/test_media_cut_fillers.py`, `tests/integration/test_media_cut_fillers.py` | 02 |
+| `edit_mcp/pipelines/caption_ass.py`, `tests/unit/test_caption_ass.py` | 03 |
+| `edit_mcp/pipelines/caption_burn.py`, `edit_mcp/server/bundles/media_captions.py`, `tests/unit/test_caption_burn.py`, `tests/integration/test_media_captions.py` | 04 |
+| `edit_mcp/server/bundles/subtitle_track.py` (`subtitles_burn_in` only), `tests/unit/test_subtitles_burn_in_captions.py` | 05 |
+| `edit_mcp/pipelines/social_captions.py`, `edit_mcp/server/tools/social_publish.py` (`social_generate_package` only), `tests/unit/test_social_captions.py` | 06 |
+| `edit_mcp/server/bundles/social_render.py`, `tests/unit/test_social_render_captions.py`, `tests/integration/test_social_render_captions.py` | 07 |
+| `app/edit_cli.py`, `app/cli.py` (two added lines), `tests/unit/test_edit_cli.py` | 08 |
+| `docs/ROADMAP.md`, `docs/decisions.md`, `docs/capabilities.md` | 09 |
 | `project/specs/reports/NN.md` | spec NN |
 
-Nobody edits `tests/integration/test_media_reframe.py`, `tests/unit/test_reframe_pure.py`,
-`pipelines/social_clips.py`, `pipelines/beat_sync.py`, `pipelines/beat_grid.py` or
-`pipelines/media_files.py` (read only).
+Nobody edits `pipelines/text_edit.py`, `silence_cut.py`, `jump_cut.py`, `social_clips.py`, `pipelines/subtitle_track.py`,
+`subtitle_pipeline.py`, `media_files.py`, `reframe.py` or `tests/unit/test_faults_adapter.py` (read only).
 
 ## Binding names
 
 ```python
-# pipelines/reframe_keyframes.py (spec 01; used by 02)
-MAX_FOCUS_KEYFRAMES = 64
-@dataclass(frozen=True, slots=True)
-class FocusKey: t: float; x: float; y: float          # t = seconds from the start of the rendered window
-parse_focus_keyframes(raw: str | list) -> tuple[FocusKey, ...]       # ValueError on bad input
-focus_at(keys, t) -> tuple[float, float]
-focus_expression(points: list[tuple[float, float]]) -> str           # ffmpeg expression in t, commas as \,
-crop_filter_keyframed(src_w, src_h, out_w, out_h, keys) -> str
+# pipelines/filler_cut.py (spec 01; used by 02)
+DEFAULT_FILLERS; TimedWord(text, start, end); Cut(start, end, reason, word_indices, text)
+plan_cuts(words, duration, *, fillers=True, retakes=True, extra_fillers=(), pause_seconds=0.2, min_retake_words=3,
+          retake_window_seconds=20.0, min_retake_gap=0.3, like_gap=0.2) -> list[Cut]
+keep_ranges(cuts, duration, min_keep=0.1) -> list[tuple[float, float]]
+# pipelines/filler_cut_apply.py (02): load_timed_words(path); cut_file(source, transcript, output, *, dry_run, **plan_options) -> dict
+# media_cut_fillers(source, transcript_path, output_path="", output_dir="", overwrite=False, dry_run=False,
+#                   remove_fillers=True, remove_retakes=True, pause_seconds=0.2, min_retake_words=3, extra_fillers="")
 
-# pipelines/reframe.py (spec 02)
-reframe_file(..., pad_color="black", focus_keyframes: tuple[FocusKey, ...] | None = None) -> dict   # adds "focus_keyframes": int
-# media_reframe(..., overwrite=False, focus_keyframes: str = "")     JSON: [{"t": 0, "x": 0.3, "y": 0.5}, ...]
-
-# pipelines/social_source.py (spec 03)
-VIDEO_EXTENSIONS; workspace_for_manifest(manifest: Path) -> Path | None; infer_source(manifest: Path, clips: list) -> Path
-# media_render_social_clips(source="", manifest_path="", output_dir="", aspect="", mode="smart",
-#                           clip_indices="", height=0, overwrite=False, workspace_path="")
-#   payload adds "source" and "source_inferred"
-
-# pipelines/beat_montage.py (spec 04)
-MAX_SEGMENTS = 60; MIN_SEGMENT_SECONDS = 0.25
-Segment(source_index, in_seconds, duration); plan_montage(cut_times, durations, total=None)
-build_montage_graph(segments, width, height, fps, total) -> str; render_montage(...) -> dict
-# media_beat_montage(sources: str, music: str, intensity="medium", every_n=0, beats="", sensitivity=0.5,
-#                    max_seconds=0.0, width=0, height=0, fps=0.0, output_path="", output_dir="", overwrite=False)
+# pipelines/caption_ass.py (spec 03; used by 04-07)
+CaptionWord(text, start, end); CaptionPreset; PRESETS = {"classic", "sweep", "pop"}; DEFAULT_PRESET = "pop"
+get_preset(name); shift_words(words, start, end=0.0); group_words(words, max_words, max_gap=0.8)
+words_to_ass(words, preset="pop", width=1080, height=1920) -> str
+# pipelines/caption_burn.py (04; used by 05, 07)
+load_caption_words(path); captions_ass_for_clip(words, preset, width, height, start=0.0, end=0.0) -> str
+burn_captions(source, ass_path, output, start=0.0, duration=0.0) -> FFmpegResult; caption_file(...)
+# media_captions(source, transcript_path, preset="pop", output="burn", start_seconds=0.0, end_seconds=0.0,
+#                output_path="", output_dir="", overwrite=False)
+# pipelines/social_captions.py (06; used by 07): workspace_words(ws); write_clip_captions(...); add_caption_files(ws, preset)
+# New trailing parameters: subtitles_burn_in(..., caption_preset="", transcript_path=""),
+#   social_generate_package(..., caption_preset=""), media_render_social_clips(..., caption_preset="")
 ```
 
-## Verified library facts (run on this machine, ffmpeg n9.1)
+## Decisions made when the queue was written (Decided by agent, owner may revisit)
 
-- `crop` evaluates `x` and `y` per frame; `t` is seconds since the start of the rendered
-  window when the input is seeked with `-ss` before `-i` (what `reframe_file` does). A
-  piecewise-linear `if(lt(t,..),..)` expression with `\,` for commas followed a moving box
-  across a 2 s window.
-- A filter graph can use each input pad once, so a source used for several segments is passed
-  as several `-i` inputs; the concat graph in spec 04 produced a 3.0 s 320x240 file with audio.
-- `drawbox` does not animate; use `overlay=x='40+130*t'` to build a moving-box test clip.
-- Adding a bundle module needs no registry edit; `wvb capabilities --markdown` regenerates
-  `docs/capabilities.md` byte-identically from the registry today.
+Spec 09 copies these into `docs/decisions.md`; each spec also records its own.
+
+- Fillers: um, umm, uh, uhh, uhm, er, erm, ah, hmm, mm, mmm; "like" only when pauses of 0.2 s or more sit on both sides
+  of it; "you know" and other phrases are off (opt in single words with `extra_fillers`). Reverse by editing `DEFAULT_FILLERS` / `like_gap`.
+- Retake: three or more words repeated after a pause of 0.3 s or more, within 20 s; the earlier take (including its
+  extra words) is cut, the **last** take kept. Short repeats ("go left ... go left") are left alone. Reverse by changing
+  `min_retake_words`, `min_retake_gap`.
+- Pause: 0.2 s is left at every cut (0.1 s each side of the cut). Cuts at the very start or end of the file have no pad.
+  The cutter re-encodes (like `media_remove_silence`) and can only be dry-run or written as a file; a Kdenlive
+  timeline output (via `jump_cut.build_jump_cut`) is not built.
+- A transcript without word timings is an error for both features (no guessing word times from segments).
+- Captions: three presets, `pop` is the default (uppercase, current word yellow and 15 percent bigger, 3 words at a time),
+  `classic` (`\k`, words stay lit), `sweep` (`\kf`). Font "DejaVu Sans" bold, PlayRes = the real pixel size, positioned
+  lower-middle. All of it is a guess at taste; no human has seen the render.
+- Captions are a second ffmpeg pass (re-encode) over each reframed social clip. `social_generate_package` only writes
+  `.ass` files and manifest entries; `media_render_social_clips` is where they are burned.
+- `-c:a copy` for burns; the output file names are `<stem>_clean.<ext>`, `<stem>_captioned.<ext>`, `<stem>_captions.ass`.
+
+## Test tooling (verified on this machine)
+
+- Interpreter: the main checkout's `.venv` (Python 3.12.15), read-only; `runner.json` sets `PYTHONPATH` to the
+  worktree. The runner's complete suite is `tests/unit` only; each spec's `Verify:` adds integration files by name.
+- ffmpeg and ffprobe are installed and have the `ass` and `subtitles` filters (libass), so the real-ffmpeg tests run.
+- Baseline: about 4,600 unit tests (agents record their own baseline; do not trust this number).
+- `tests/unit/test_faults_adapter.py::test_large_project_parse_serialize_scales_linearly` is a timing benchmark that flaked
+  under parallel load in the last queue. It may flake again; nobody edits it (see the preamble).
+- The reference numbers in specs 01 and 03 were computed by hand and, for the ASS text, by a throwaway script run
+  against `subtitle_track.ass_timestamp` / `hex_to_ass_color`; `plan_cuts` examples were hand-checked only.
 
 ## After the run
 
-Review the diff in the worktree, run the complete suite and the named integration files
-yourself, then open a PR from `luna/2026-12-04`. `docs/ROADMAP.md` is also modified in the
-main checkout's working tree (not committed), so expect a merge to touch it twice.
+Review the diff in the worktree, run the complete suite and the named integration files yourself, **look at one burned frame of each
+preset yourself** (nothing in the queue can judge the look), then open a PR from `luna/2026-12-07-features`.

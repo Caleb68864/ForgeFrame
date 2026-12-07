@@ -109,6 +109,7 @@ def social_generate_package(
     workspace_path: str,
     max_clips: int = 5,
     aspect_ratio: str = "9:16",
+    caption_preset: str = "",
 ) -> dict:
     """Generate complete social media package: clips, titles, captions, posts.
 
@@ -116,11 +117,22 @@ def social_generate_package(
         workspace_path: Path to the workspace root directory.
         max_clips: Maximum number of clips to include.
         aspect_ratio: Aspect ratio for clips (9:16 for Shorts/Reels, 16:9 for YouTube).
+        caption_preset: Optional word-caption style (classic, pop, or sweep).
 
     Returns:
         Package summary with paths to generated files.
     """
     try:
+        if caption_preset:
+            from workshop_video_brain.edit_mcp.pipelines.caption_ass import get_preset
+
+            try:
+                get_preset(caption_preset)
+            except ValueError as exc:
+                return invalid_input(
+                    str(exc), "Use one of the caption presets: classic, pop, or sweep.",
+                    param="caption_preset", given=caption_preset,
+                )
         ws_path = _validate_workspace_path(workspace_path)
         from workshop_video_brain.edit_mcp.pipelines.social_clips import (
             generate_social_package,
@@ -131,6 +143,10 @@ def social_generate_package(
             max_clips=max_clips,
             aspect_ratio=aspect_ratio,
         )
+        if caption_preset:
+            from workshop_video_brain.edit_mcp.pipelines.social_captions import add_caption_files
+
+            result.update(add_caption_files(ws_path, caption_preset))
         return _ok(result)
     except Exception as exc:
         return from_exception(exc)

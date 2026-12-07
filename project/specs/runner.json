@@ -14,5 +14,5 @@
     "PYTHONPATH": "/home/caleb/Projects/ForgeFrame-luna/workshop-video-brain/src:/home/caleb/Projects/ForgeFrame-luna",
     "PYTHONDONTWRITEBYTECODE": "1"
   },
-  "integration_paths": "the files named under \"File ownership\" in `project/specs/README.md` (new modules `reframe_keyframes.py`, `social_source.py`, `beat_montage.py`, `reframe.py`, the bundles `media_reframe.py`, `social_render.py`, `media_beat_montage.py`, and the new test files listed there). Never edit any other existing source or test file"
+  "integration_paths": "the files named under \"File ownership\" in `project/specs/README.md` (new modules `filler_cut.py`, `filler_cut_apply.py`, `caption_ass.py`, `caption_burn.py`, `social_captions.py`, `edit_cli.py`, the bundle `media_cut_fillers.py` and `media_captions.py`, the edited `subtitle_track.py` bundle, `social_publish.py`, `social_render.py`, `app/cli.py`, and the new test files listed there). Never edit any other existing source or test file. Never edit `tests/unit/test_faults_adapter.py` (a timing benchmark that flakes under load)"
 }

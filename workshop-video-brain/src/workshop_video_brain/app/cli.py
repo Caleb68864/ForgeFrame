@@ -2867,6 +2867,8 @@ from workshop_video_brain.app.workflow_cli import register_commands as _register
 _register_jobs(main)
 _register_discovery(main)
 _register_workflow(main)
+from workshop_video_brain.app.edit_cli import register_commands as _register_edit
+_register_edit(main)
 
 
 if __name__ == "__main__":
