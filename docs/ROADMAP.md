@@ -217,6 +217,20 @@ The section's "done when" (GUI pass shows no dialogs) is therefore not met.
 | Two VFR divergence formulas | Done 2026-11-16 | next #6 |
 | Single-file VFR check | Done 2026-11-21 (`media_check_vfr(file_path=...)`) | next #6 |
 
+### Hardening findings, 2026-12-14 (review of PRs #24/#25 code)
+
+Open items, each confirmed by a repro. Paths under `workshop-video-brain/src/workshop_video_brain/edit_mcp/`.
+
+| # | Item | Where | Proposed fix | Status |
+|---|---|---|---|---|
+| H1 | Filler cut drops short spoken words: `keep_ranges` default `min_keep=0.1` discards a word shorter than 0.1 s between two cuts. | `pipelines/filler_cut_apply.py:36` | pass `min_keep=0.0`; test words a/um/b/uh/c with `retakes=False, pause_seconds=0` keep `[[0,.05],[.6,.65],[1.2,1.5]]` | open |
+| H2 | Beat montage drifts off the beats: each segment is rounded to whole frames by `fps=`, error accumulates (30->25 fps, 4 cuts: 1.04 s video vs 1.00 s audio). | `pipelines/beat_montage.py:67-73` | frame counts from cumulative beat boundaries; at least clamp to total after concat; test duration within 0.02 s | open |
+| H3 | Social captions mix transcripts from different recordings: `workspace_words` merges every `transcripts/*_transcript.json`. | `pipelines/social_captions.py:21`, `server/bundles/social_render.py:72` | filter to the rendered source (asset_id or filename), or refuse when ambiguous | open |
+| H4 | Pop captions: two words with the same start give a zero-length Dialogue event. | `pipelines/caption_ass.py:152` | skip or give a minimum duration; test all events have start < end | open |
+| H5 | `source_video` in a clips manifest resolves against the process cwd, not the workspace. | `pipelines/social_source.py:24-26` | try workspace-relative first, then cwd | open |
+
+Not yet reviewed (second pass wanted): ASS/ffmpeg filter escaping, path traversal, `subtitle_track`, `media_*` bundles, `edit_cli`.
+
 ### Skip For Now
 
 Tool-aware editing (CV), experiment engine, multi-editor/OTIO, speaker
