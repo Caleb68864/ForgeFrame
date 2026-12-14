@@ -229,6 +229,8 @@ Open items, each confirmed by a repro. Paths under `workshop-video-brain/src/wor
 | H4 | Pop captions: two words with the same start give a zero-length Dialogue event. | `pipelines/caption_ass.py:152` | skip or give a minimum duration; test all events have start < end | open |
 | H5 | `source_video` in a clips manifest resolves against the process cwd, not the workspace. | `pipelines/social_source.py:24-26` | try workspace-relative first, then cwd | open |
 
+**Resume state, 2026-12-14 ~11:50 CST.** No PRs yet for H1-H5. Branch `work/hardening-1214` (pushed: roadmap + spec queue) in worktree `/home/caleb/Projects/ForgeFrame-wt-1214`; Luna's uncommitted edits for specs 01-05 sit in that worktree (6 source files modified, 3 new test files, `tests/integration/test_beat_montage_drift.py`). Queue `project/specs-1214/` (5 specs, one per H item): all running at last check, none reported done, not audited. To resume: `python3 /home/caleb/Projects/codex-luna/run_specs.py --repo /home/caleb/Projects/ForgeFrame-wt-1214 --specs /home/caleb/Projects/ForgeFrame-wt-1214/project/specs-1214 --jobs 5` (add `--retry-failed` if needed), then the same with `--audit 5`, run the full unit suite (`PYTHONPATH=<wt>/workshop-video-brain/src:<wt> /home/caleb/Projects/ForgeFrame/.venv/bin/python -m pytest tests/unit -q`; baseline passed before the queue), commit, open a PR, merge on green CI, update H1-H5 status, remove the worktree. Codex login may be stale (a 401 was seen on a model-list refresh).
+
 Not yet reviewed (second pass wanted): ASS/ffmpeg filter escaping, path traversal, `subtitle_track`, `media_*` bundles, `edit_cli`.
 
 ### Skip For Now
