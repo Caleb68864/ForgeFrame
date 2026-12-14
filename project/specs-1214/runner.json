@@ -1,0 +1,18 @@
+{
+  "test_command": [
+    "/home/caleb/Projects/ForgeFrame/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "--tb=short",
+    "-p",
+    "no:cacheprovider",
+    "-o",
+    "testpaths=tests/unit"
+  ],
+  "test_env": {
+    "PYTHONPATH": "/home/caleb/Projects/ForgeFrame-wt-1214/workshop-video-brain/src:/home/caleb/Projects/ForgeFrame-wt-1214",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "integration_paths": "only the files named under Allowed files in each spec; never tests/unit/test_faults_adapter.py"
+}
