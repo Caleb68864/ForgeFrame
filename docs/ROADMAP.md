@@ -249,3 +249,13 @@ one done item, source-profile selects/assembly builders, landed in `7025f60`).
 
 When an item lands, mark it here in the same commit, with the commit or test
 that proves it. Re-rank section 1 when a defect is found.
+
+
+## CI failure audit 2026-12-14
+
+Runs since 2026-11-02 (`tests`): 6 failures, 3 cancelled.
+- (c) 3 cancelled: main runs after merging #12, #14, #22 were killed by the old `cancel-in-progress: true` group, which covered main pushes. Workflow fix (PR `ci/concurrency-2026-12-14`): `concurrency` now cancels only superseded pull-request runs; a push to the default branch gets its own group (run id) and is never cancelled. 
+- (a) 4 PR failures that the PR later fixed: missing golden fixture (11-02), `test_undo_journal` path assertion (11-22), `test_large_project_parse_serialize_scales_linearly` (7.7x vs 4x, a real quadratic step, fixed by e228c4b / d01ea2c), and `test_silence_cut_smoke` (12-04, auto-editor dropped `--temp-dir`; fixed by e5304ac).
+- (e) main failed after merging #19 on 11-22: the PR's own run was already red on the same scaling test, so this is a red merge, not skew.
+- Open (d): `auto-editor>=29` is unpinned in CI, so an upstream CLI change breaks main without any code change. Pin an upper bound or add a smoke `--help` check.
+- Open (cosmetic): `tests/conftest.py` render-retry logs "failed attempt 1/2 under load" and "still FAILING (not a flake)" for tests that merely SKIP (kdenlive absent), about 23 lines per run. It reads like a failure; log only real failures.
