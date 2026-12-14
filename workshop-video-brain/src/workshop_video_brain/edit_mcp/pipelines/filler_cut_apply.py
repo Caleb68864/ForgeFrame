@@ -33,7 +33,7 @@ def cut_file(
     if words and words[-1].end > duration + 1.0:
         raise ValueError(f"The transcript runs to {words[-1].end:.2f}s but the media is {duration:.2f}s long")
     cuts = filler_cut.plan_cuts(words, duration, **plan_options)
-    ranges = filler_cut.keep_ranges(cuts, duration)
+    ranges = filler_cut.keep_ranges(cuts, duration, min_keep=0.0)
     if cuts and not ranges:
         raise ValueError("nothing would be left after these cuts")
     payload = {

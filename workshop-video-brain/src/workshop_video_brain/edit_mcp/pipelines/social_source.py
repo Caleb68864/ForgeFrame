@@ -22,6 +22,11 @@ def infer_source(manifest: Path, clips: list) -> Path:
         value = clip.get("source_video")
         if isinstance(value, str) and value:
             candidate = Path(value).expanduser()
+            if not candidate.is_absolute():
+                workspace = workspace_for_manifest(manifest)
+                workspace_candidate = workspace / candidate if workspace is not None else None
+                if workspace_candidate is not None and workspace_candidate.is_file():
+                    candidate = workspace_candidate
             if candidate.is_file():
                 named.add(candidate.resolve())
     if len(named) == 1:

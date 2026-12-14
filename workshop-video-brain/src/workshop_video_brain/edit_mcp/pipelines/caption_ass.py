@@ -151,6 +151,8 @@ def words_to_ass(words: Iterable[object], preset: str = DEFAULT_PRESET, width: i
             plain = [word.text for word in group]
             for index, word in enumerate(group):
                 stop = group[index + 1].start if index + 1 < len(group) else word.end
+                if stop <= word.start:
+                    continue
                 highlight = "{\\1c&H" + hex_to_ass_color(selected.highlight_hex)[-6:] + "&\\fscx115\\fscy115}" + word.text + r"{\r}"
                 rendered = " ".join(highlight if i == index else value for i, value in enumerate(plain))
                 lines.append(_dialogue(word.start, stop, selected.name, rendered))

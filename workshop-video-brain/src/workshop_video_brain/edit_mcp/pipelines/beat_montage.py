@@ -66,10 +66,13 @@ def build_montage_graph(segments: list[Segment], width: int, height: int, fps: f
         filters.append(
             f"[{i}:v]trim=start={segment.in_seconds:.3f}:end={end:.3f},setpts=PTS-STARTPTS,"
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
-            f"fps={fps:g},setsar=1,format=yuv420p[v{i}]"
+            f"setsar=1,format=yuv420p[v{i}]"
         )
     count = len(segments)
-    filters.append(f"{''.join(f'[v{i}]' for i in range(count))}concat=n={count}:v=1:a=0[v]")
+    filters.append(
+        f"{''.join(f'[v{i}]' for i in range(count))}concat=n={count}:v=1:a=0,"
+        f"fps={fps:g},trim=duration={total:.3f},setpts=PTS-STARTPTS[v]"
+    )
     filters.append(f"[{count}:a]atrim=start=0:end={total:.3f},asetpts=PTS-STARTPTS[a]")
     return ";".join(filters)
 
