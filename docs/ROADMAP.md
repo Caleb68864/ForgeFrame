@@ -280,3 +280,5 @@ Runs since 2026-11-02 (`tests`): 6 failures, 3 cancelled.
 - (e) main failed after merging #19 on 11-22: the PR's own run was already red on the same scaling test, so this is a red merge, not skew.
 - Open (d): `auto-editor>=29` is unpinned in CI, so an upstream CLI change breaks main without any code change. Pin an upper bound or add a smoke `--help` check.
 - Open (cosmetic): `tests/conftest.py` render-retry logs "failed attempt 1/2 under load" and "still FAILING (not a flake)" for tests that merely SKIP (kdenlive absent), about 23 lines per run. It reads like a failure; log only real failures.
+
+Decided by agent 2026-12-21 (owner may revisit): CI (`tests.yml`) does not run on draft PRs (`pull_request` types include `ready_for_review`; both jobs skip while the PR is a draft). Pushes to `main` run as before. Reason: stop failure emails from work-in-progress pushes. Reverse by deleting the `if:` lines and the `types:` line.

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
 # group (the run id), so a quick second merge can never cancel the first merge's verdict.
@@ -16,6 +17,7 @@ jobs:
   # in-repo logic is broken, before we pay for the melt/ffmpeg apt install.
   unit:
     name: unit gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -35,6 +37,7 @@ jobs:
   # are installed so those guarded tests RUN instead of self-skipping.
   full:
     name: full suite
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: unit
