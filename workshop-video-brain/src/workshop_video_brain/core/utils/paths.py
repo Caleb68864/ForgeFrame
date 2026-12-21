@@ -15,6 +15,20 @@ def safe_filename(name: str) -> str:
     return cleaned[:200]
 
 
+def plain_filename(name: str, what: str = "output_name") -> str:
+    """Return *name* if it is a bare file name, else raise ``ValueError``.
+
+    Tools join a caller-supplied output name onto a fixed folder
+    (``media/processed/``); a name such as ``../../x.mp4`` or ``/tmp/x.mp4``
+    would otherwise land outside it (an absolute path replaces the folder).
+    """
+    text = str(name)
+    if (not text.strip() or text in (".", "..") or "/" in text or "\\" in text
+            or "\x00" in text or Path(text).is_absolute() or Path(text).name != text):
+        raise ValueError(f"{what} must be a plain file name without folders, got {name!r}")
+    return text
+
+
 def versioned_path(base: Path | str, extension: str) -> Path:
     """Return *base.extension* if it does not exist, otherwise *base-1.extension*, etc."""
     base = Path(base)

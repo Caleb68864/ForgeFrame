@@ -33,6 +33,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from workshop_video_brain.core.utils.paths import plain_filename
+
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import (
     LoudnessResult,
     has_video_stream,
@@ -105,7 +107,7 @@ def normalized_output_path(
     """
     source = Path(source)
     if output_name:
-        name = output_name
+        name = plain_filename(output_name)
         if not Path(name).suffix:
             name = f"{name}{source.suffix}"
         return Path(output_dir) / name

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from workshop_video_brain.core.utils.paths import plain_filename
+
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.runner import (
     FFmpegNotFound,
     FFmpegTimeout,
@@ -32,6 +34,7 @@ from workshop_video_brain.server import mcp
 from workshop_video_brain.edit_mcp.server.errors import (  # hardening pass 1
     tool_guard,
     err,
+    invalid_input,
     missing_binary,
     operation_failed,
     media_unreadable,
@@ -107,6 +110,11 @@ def media_stabilize(
         processed_dir = ws_path / "media" / "processed"
         processed_dir.mkdir(parents=True, exist_ok=True)
 
+        if output_name:
+            try:
+                plain_filename(output_name)
+            except ValueError as exc:
+                return invalid_input(str(exc), "Pass just a file name; the file is written under media/processed/.")
         output = stabilized_output_path(src, processed_dir, output_name or None)
         if src_in_raw and output.resolve() == src.resolve():
             return err("Refusing to overwrite your original source in media/raw/; media/raw/ is read-only by design.",

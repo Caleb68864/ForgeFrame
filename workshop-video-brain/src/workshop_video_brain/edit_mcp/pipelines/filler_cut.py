@@ -165,9 +165,9 @@ def keep_ranges(cuts: list[Cut], duration: float, min_keep: float = 0.1) -> list
         end = max(0.0, min(duration, _finite_number(cut.end, "cut.end")))
         if end <= cursor:
             continue
-        if start > cursor and start - cursor >= min_keep:
+        if start > cursor and start - cursor >= min_keep and round(start, 3) > round(cursor, 3):
             ranges.append((round(cursor, 3), round(start, 3)))
         cursor = max(cursor, end)
-    if duration - cursor >= min_keep:
+    if duration - cursor >= min_keep and round(duration, 3) > round(cursor, 3):
         ranges.append((round(cursor, 3), round(duration, 3)))
     return ranges

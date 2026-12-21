@@ -61,12 +61,21 @@ def plan_montage(cut_times: list[float], durations: list[float], total: float | 
 def build_montage_graph(segments: list[Segment], width: int, height: int, fps: float, total: float) -> str:
     """Build an ffmpeg graph that normalizes, concatenates, and trims montage media."""
     filters = []
+    # Frame counts come from cumulative boundaries, so rounding never accumulates
+    # and the frame total equals round(total * fps).
+    frames = []
+    elapsed = 0.0
+    for segment in segments:
+        before = round(elapsed * fps)
+        elapsed += segment.duration
+        frames.append(max(round(elapsed * fps) - before, 0))
     for i, segment in enumerate(segments):
         end = segment.in_seconds + segment.duration
         filters.append(
             f"[{i}:v]trim=start={segment.in_seconds:.3f}:end={end:.3f},setpts=PTS-STARTPTS,"
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
-            f"fps={fps:g},setsar=1,format=yuv420p[v{i}]"
+            f"fps={fps:g},tpad=stop_mode=clone:stop=-1,trim=end_frame={frames[i]},setpts=PTS-STARTPTS,"
+            f"setsar=1,format=yuv420p[v{i}]"
         )
     count = len(segments)
     filters.append(f"{''.join(f'[v{i}]' for i in range(count))}concat=n={count}:v=1:a=0[v]")
