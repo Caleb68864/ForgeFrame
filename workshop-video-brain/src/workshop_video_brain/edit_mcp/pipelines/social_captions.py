@@ -12,13 +12,23 @@ from workshop_video_brain.edit_mcp.pipelines.caption_ass import (
     shift_words,
     words_to_ass,
 )
+from workshop_video_brain.core.utils.paths import safe_filename
 from workshop_video_brain.workspace.safe_write import atomic_write_text
 
 
-def workspace_words(workspace_root: Path) -> list[CaptionWord]:
-    """Collect valid word timings from readable workspace transcripts."""
+def workspace_words(workspace_root: Path, source: Path | None = None) -> list[CaptionWord]:
+    """Collect valid word timings, optionally limited to a source recording."""
     words: list[CaptionWord] = []
-    for path in sorted((Path(workspace_root) / "transcripts").glob("*_transcript.json")):
+    transcript_paths = sorted((Path(workspace_root) / "transcripts").glob("*_transcript.json"))
+    if source is not None and len(transcript_paths) > 1:
+        stem = Path(source).stem
+        wanted = {f"{stem}_transcript.json", f"{safe_filename(stem)}_transcript.json"}
+        matching_paths = [path for path in transcript_paths if path.name in wanted]
+        if not matching_paths:
+            names = ", ".join(path.name for path in transcript_paths)
+            raise ValueError(f"transcripts exist ({names}), but captions need one matching transcript for {Path(source).name}")
+        transcript_paths = matching_paths
+    for path in transcript_paths:
         try:
             transcript = Transcript.from_json(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):

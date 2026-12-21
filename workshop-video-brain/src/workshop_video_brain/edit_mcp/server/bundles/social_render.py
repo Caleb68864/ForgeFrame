@@ -57,6 +57,16 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
         return bad_json_param("manifest_path", "a clips_manifest.json list", str(manifest))
     if not isinstance(clips, list):
         return invalid_input("The manifest must be a JSON list of clips", "Point at reports/social/clips_manifest.json.")
+    source_inferred = not bool(source)
+    if source_inferred:
+        try:
+            src = infer_source(manifest, clips)
+        except ValueError as exc:
+            return invalid_input(str(exc), "Pass source=<the video the transcript came from>.")
+    else:
+        src = source_path(source)
+        if isinstance(src, dict):
+            return src
     words = None
     caption_workspace = None
     if caption_preset:
@@ -69,20 +79,13 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
         if caption_workspace is None:
             return invalid_input("captions need a workspace with transcripts; pass workspace_path",
                                  "Pass workspace_path or use a manifest under reports/social/.")
-        words = social_captions.workspace_words(caption_workspace)
+        try:
+            words = social_captions.workspace_words(caption_workspace, source=src)
+        except ValueError as exc:
+            return invalid_input(str(exc), "Add a transcript matching the rendered source file.")
         if not words:
             return invalid_input(f"no word-timed transcript found under {caption_workspace}/transcripts",
                                  "Add a word-timed transcript to the workspace transcripts folder.")
-    source_inferred = not bool(source)
-    if source_inferred:
-        try:
-            src = infer_source(manifest, clips)
-        except ValueError as exc:
-            return invalid_input(str(exc), "Pass source=<the video the transcript came from>.")
-    else:
-        src = source_path(source)
-        if isinstance(src, dict):
-            return src
     indices = list(range(len(clips)))
     if clip_indices:
         try:

@@ -217,6 +217,27 @@ The section's "done when" (GUI pass shows no dialogs) is therefore not met.
 | Two VFR divergence formulas | Done 2026-11-16 | next #6 |
 | Single-file VFR check | Done 2026-11-21 (`media_check_vfr(file_path=...)`) | next #6 |
 
+### Hardening findings, 2026-12-14 (review of PRs #24/#25 code)
+
+Open items, each confirmed by a repro. Paths under `workshop-video-brain/src/workshop_video_brain/edit_mcp/`.
+
+| # | Item | Where | Proposed fix | Status |
+|---|---|---|---|---|
+| H1 | Filler cut drops short spoken words: `keep_ranges` default `min_keep=0.1` discards a word shorter than 0.1 s between two cuts. | `pipelines/filler_cut_apply.py:36` | pass `min_keep=0.0`; test words a/um/b/uh/c with `retakes=False, pause_seconds=0` keep `[[0,.05],[.6,.65],[1.2,1.5]]` | **Done 2026-12-21** (min_keep=0.0; `tests/unit/test_filler_cut_apply_keep.py`) |
+| H2 | Beat montage drifts off the beats: each segment is rounded to whole frames by `fps=`, error accumulates (30->25 fps, 4 cuts: 1.04 s video vs 1.00 s audio). | `pipelines/beat_montage.py:67-73` | frame counts from cumulative beat boundaries; at least clamp to total after concat; test duration within 0.02 s | **Done 2026-12-21** (per-segment frame counts from cumulative beat boundaries; `tests/integration/test_beat_montage_drift.py`) |
+| H3 | Social captions mix transcripts from different recordings: `workspace_words` merges every `transcripts/*_transcript.json`. | `pipelines/social_captions.py:21`, `server/bundles/social_render.py:72` | filter to the rendered source (asset_id or filename), or refuse when ambiguous | **Done 2026-12-21** (`workspace_words(source=)` picks `<stem>_transcript.json`, refuses when several transcripts and none match; `tests/unit/test_social_captions_source.py`) |
+| H4 | Pop captions: two words with the same start give a zero-length Dialogue event. | `pipelines/caption_ass.py:152` | skip or give a minimum duration; test all events have start < end | **Done 2026-12-21** (zero-length pop events skipped; `tests/unit/test_caption_ass_samestart.py`) |
+| H5 | `source_video` in a clips manifest resolves against the process cwd, not the workspace. | `pipelines/social_source.py:24-26` | try workspace-relative first, then cwd | **Done 2026-12-21** (workspace-relative tried first; `tests/unit/test_social_source_relative.py`) |
+
+
+Second pass, 2026-12-21 (ASS/ffmpeg filter escaping, path traversal, `subtitle_track`, `media_*` bundles, `edit_cli`):
+
+- Fixed: `output_name` in `stabilize`, `audio_normalize_two_pass`, `media_denoise_video`, `ai_mask` and `thumbnail_generate` was joined onto the output folder as-is, so `../x.mp4` or `/tmp/x.mp4` wrote outside `media/processed/`. They now require a plain file name (`core/utils/paths.plain_filename`; proof `tests/unit/test_output_name_traversal.py`).
+- Fixed: `concat_list_text` refuses a source name containing a line break (it would add a `file` directive to the concat list).
+- Open: `subtitles_burn_in(output_name=...)` in `server/bundles/subtitle_track.py` has the same unchecked join (`processed / out_name`). Not fixed here because that file carries uncommitted owner edits; use `plain_filename` once they land.
+- Open: `social_captions.write_clip_captions` (used by `social_generate_package`) still calls `workspace_words(root)` with no source, so its per-clip `.ass` files still merge every transcript (H3 covers only `media_render_social_clips`). The clips manifest names no source recording at that point; needs the source passed in.
+- Checked, no defect found: ASS text (`caption_ass` strips braces and backslashes; `subtitle_track` turns line breaks into `\N`), ASS style (`SubtitleStyle.font` strips commas and line breaks; colours are hex-validated), filter paths (all `ass=`, `vidstab`, `metadata=print:file=` go through `escape_filter_path`; `pad_color` through `check_color`), `media_*` output paths (`resolve_output` resolves, refuses protected folders and overwriting the source), `edit_cli` (thin shell; the bundles validate pause, retake words, start/end, preset, NaN).
+
 ### Skip For Now
 
 Tool-aware editing (CV), experiment engine, multi-editor/OTIO, speaker

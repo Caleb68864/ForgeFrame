@@ -40,6 +40,8 @@ import importlib.util
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from workshop_video_brain.core.utils.paths import plain_filename
 from workshop_video_brain.edit_mcp.adapters.ffmpeg.runner import (
     ANALYSIS_TIMEOUT_SECONDS as _ANALYSIS_TIMEOUT_SECONDS,
 )
@@ -201,7 +203,7 @@ def derived_mask_path(
     """
     source = Path(source)
     if output_name and output_name.strip():
-        name = output_name.strip()
+        name = plain_filename(output_name.strip())
         if not Path(name).suffix:
             name = f"{name}{_MATTE_EXT}"
         return Path(output_dir) / name

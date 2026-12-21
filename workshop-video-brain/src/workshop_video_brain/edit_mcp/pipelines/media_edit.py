@@ -63,6 +63,9 @@ def trim_file(
 
 def concat_list_text(sources: list[Path]) -> str:
     """The concat demuxer's list file: ``file '<path>'`` lines, with ``'`` escaped as ``'\\''``."""
+    for s in sources:
+        if any(ch in str(s) for ch in "\r\n\x00"):
+            raise ValueError(f"a file name with a line break cannot go in a concat list: {str(s)!r}")
     return "".join("file '" + str(Path(s)).replace("'", "'\\''") + "'\n" for s in sources)
 
 

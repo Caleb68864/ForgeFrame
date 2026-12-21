@@ -29,6 +29,8 @@ import subprocess
 import tempfile
 from datetime import datetime
 from pathlib import Path
+
+from workshop_video_brain.core.utils.paths import plain_filename
 from uuid import uuid4
 
 from workshop_video_brain.core.models.enums import JobStatus
@@ -532,6 +534,11 @@ def thumbnail_generate(
     from PIL import Image
 
     workspace_path = Path(workspace_path)
+    if output_name:
+        try:
+            plain_filename(output_name)
+        except ValueError as exc:
+            return {"success": False, "error": str(exc), "error_type": "invalid_input"}
     src = Path(source_or_project)
     if not src.is_absolute():
         src = workspace_path / source_or_project
@@ -569,7 +576,7 @@ def thumbnail_generate(
     if text and text.strip():
         img = _draw_thumbnail_text(img, text, subtitle, style_data)
 
-    name = output_name or f"{src.stem}_thumb"
+    name = plain_filename(output_name) if output_name else f"{src.stem}_thumb"
     if not name.lower().endswith(".png"):
         name += ".png"
     out_path = out_dir / name
