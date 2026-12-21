@@ -9,7 +9,7 @@ on:
 # Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
 # group (the run id), so a quick second merge can never cancel the first merge's verdict.
 concurrency:
-  group: tests-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: tests-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

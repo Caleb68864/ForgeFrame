@@ -261,3 +261,5 @@ Runs since 2026-11-02 (`tests`): 6 failures, 3 cancelled.
 - Open (cosmetic): `tests/conftest.py` render-retry logs "failed attempt 1/2 under load" and "still FAILING (not a flake)" for tests that merely SKIP (kdenlive absent), about 23 lines per run. It reads like a failure; log only real failures.
 
 Decided by agent 2026-12-21 (owner may revisit): CI (`tests.yml`) does not run on draft PRs (`pull_request` types include `ready_for_review`; both jobs skip while the PR is a draft). Pushes to `main` run as before. Reason: stop failure emails from work-in-progress pushes. Reverse by deleting the `if:` lines and the `types:` line.
+
+Decided by agent 2026-12-21 (owner may revisit): the `tests.yml` concurrency group is keyed on `github.ref` only for non-draft PR runs; a draft run gets its own group (the run id). Otherwise a late `synchronize` run of a draft PR could cancel the `ready_for_review` run and then skip its own jobs, leaving no tests run.
