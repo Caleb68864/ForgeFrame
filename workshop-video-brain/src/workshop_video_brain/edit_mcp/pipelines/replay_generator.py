@@ -191,6 +191,19 @@ def _build_asset_map(assets: list[MediaAsset]) -> dict[str, MediaAsset]:
     return by_path
 
 
+def _source_frames(asset: MediaAsset | None, resource: str, fps: float) -> int | None:
+    """A known source length lets the dissolve use real outgoing handles."""
+    duration = (asset.duration_seconds or asset.duration) if asset else 0
+    if not duration and Path(resource).is_file():
+        try:
+            from workshop_video_brain.edit_mcp.adapters.ffmpeg.probe import probe_media
+            probed = probe_media(Path(resource))
+            duration = probed.duration_seconds or probed.duration
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.warning("Replay source duration unavailable for %s: %s", resource, exc)
+    return max(1, seconds_to_frames(duration, fps)) if duration and duration > 0 else None
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -280,6 +293,9 @@ def generate_replay(
                 resource=resource,
                 properties={"resource": resource},
             )
+            length = _source_frames(asset, str(resource), fps)
+            if length is not None:
+                producer.properties["length"] = str(length)
             seen_producers[clip_ref] = producer
             project.producers.append(producer)
         else:
@@ -292,6 +308,11 @@ def generate_replay(
         out_point = seconds_to_frames(seg_end, fps) - 1
         if out_point < in_point:
             out_point = in_point
+        length = int(producer.properties["length"]) if "length" in producer.properties else None
+        if length is not None:
+            if in_point >= length:
+                raise ValueError(f"Replay segment starts past the end of {resource}: frame {in_point}, length {length}.")
+            out_point = min(out_point, length - 1)
 
         entry = PlaylistEntry(
             producer_id=producer.id,

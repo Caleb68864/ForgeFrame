@@ -290,11 +290,6 @@ def subtitles_burn_in(
             tmpdir = Path(tmp)
             # ASS sidecar with styling baked in.
             ass_path = tmpdir / "subs.ass"
-            if not caption_mode:
-                ass_path.write_text(
-                    st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style),
-                    encoding="utf-8",
-                )
 
             if source_kind == "project":
                 if not shutil.which("melt"):
@@ -349,6 +344,18 @@ def subtitles_burn_in(
             if caption_mode:
                 ass_path.write_text(
                     _word_caption_ass(words, preset.name.lower(), media_input), encoding="utf-8"
+                )
+            else:
+                # Size the ASS canvas to the real video so font and margins are
+                # in output pixels, not scaled from a fixed 1920x1080 canvas.
+                try:
+                    asset = probe_media(media_input)
+                    size = {"width": asset.width, "height": asset.height} if asset.width > 0 and asset.height > 0 else {}
+                except Exception:  # noqa: BLE001 - an unreadable probe keeps the 1920x1080 canvas
+                    size = {}
+                ass_path.write_text(
+                    st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style, **size),
+                    encoding="utf-8",
                 )
 
             stem = (source if source_kind == "media" else source).stem
