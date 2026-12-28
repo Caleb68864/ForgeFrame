@@ -18,10 +18,12 @@ import subprocess
 from pathlib import Path
 
 from workshop_video_brain.server import mcp
+from workshop_video_brain.core.utils.paths import plain_filename
 from workshop_video_brain.edit_mcp.server.errors import (  # hardening pass 1
     tool_guard,
     from_exception,
     err,
+    invalid_input,
     missing_binary,
     operation_failed,
     NOT_FOUND,
@@ -186,6 +188,11 @@ def media_slideshow(
                 suggestion="Either reduce the image count, or use a uniform numbered sequence (e.g. frame%05d.png) with no crossfade/kenburns to use the scalable backend."
             )
 
+        if output_name:
+            try:
+                plain_filename(output_name)
+            except ValueError as exc:
+                return invalid_input(str(exc), "Pass just a file name; the file is written under media/processed/.")
         # Output path in media/processed (never media/raw).
         processed = ws_path / "media" / "processed"
         processed.mkdir(parents=True, exist_ok=True)
