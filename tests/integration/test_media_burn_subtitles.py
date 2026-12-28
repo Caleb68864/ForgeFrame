@@ -59,3 +59,14 @@ def test_burn_escapes_an_awkward_scratch_path(clip_and_srt, tmp_path):
     result, _count = burn_subtitles_file(clip, srt, out, style=STYLE, scratch_dir=tmp_path / "it's a dir: x")
     assert result.success, result.stderr_tail
     _check(out, tmp_path)
+
+
+def test_workspace_burn_uses_the_real_video_size(clip_and_srt, tmp_path):
+    from workshop_video_brain.edit_mcp.server.bundles.subtitle_track import subtitles_burn_in
+    clip, srt = clip_and_srt
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    result = call_tool(subtitles_burn_in, workspace_path=str(workspace), project_file_or_media=str(clip),
+                       srt_path=str(srt), style=STYLE)
+    assert result["status"] == "success", result
+    _check(Path(result["data"]["output_path"]), tmp_path)

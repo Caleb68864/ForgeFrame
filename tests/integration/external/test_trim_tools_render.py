@@ -129,3 +129,21 @@ def test_ripple_insert_with_audio(melt_bin, tmp_path, render_dir):
     out = render_video(path, render_dir / "ripple_av.mp4", 75, melt_bin=melt_bin)
     assert probe(out).duration == pytest.approx(3.0, abs=0.1)  # 50 + 25 frames
     assert audio_stats(out)["RMS level dB"] > -60
+
+
+@pytest.mark.parametrize("delta", [5, -5])
+def test_slide_preserves_animation_on_surviving_neighbour_frames(melt_bin, render_dir, delta):
+    project = sequence_project([RED, BLUE, GREEN])
+    project = patch_project(project, [SlipClip(track_ref="playlist_video", clip_index=2, delta_frames=5)])
+    from workshop_video_brain.core.models.kdenlive import OpaqueElement
+    project.opaque_elements.append(OpaqueElement(tag="filter", xml_string=builders.build_filter_xml(
+        "brightness", track=0, clip=2, props=[("level", "0=0;24=1")])))
+    baseline = render_dir / "before.kdenlive"
+    serialize_project(project, baseline)
+    original = mean_color(render_frame(baseline, 60, render_dir, melt_bin, name="before.png"))
+    changed = patch_project(project, [SlideClip(track_ref="playlist_video", clip_index=1, delta_frames=delta)])
+    target = render_dir / "after.kdenlive"
+    serialize_project(changed, target)
+    shifted = mean_color(render_frame(target, 60, render_dir, melt_bin, name="after.png"))
+    assert original[1] > 30, original
+    assert shifted[1] == pytest.approx(original[1], abs=5), (original, shifted)

@@ -130,13 +130,15 @@ def call_tool(tool, *args, **kwargs):
 
 
 def with_display(cmd: list[str]) -> list[str]:
-    """Prefix a melt command with ``xvfb-run -a`` when there is no display.
+    """Honor Qt offscreen, otherwise use ``xvfb-run -a`` without a display.
 
     melt's Qt module (``kdenlivetitle``, ``qimage``, ``qtblend``) refuses to
     load without an X11/Wayland display: titles render as "INVALID" and image
     producers as a flat grey frame. CI runs the whole suite under xvfb-run; a
     headless local shell does not, so every test melt call goes through this.
     """
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        return cmd
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) and shutil.which("xvfb-run"):
         return ["xvfb-run", "-a", *cmd]
     return cmd
