@@ -11,7 +11,6 @@ Every no-op logs a warning containing "skipped" (``PatchReport`` relies on it).
 from __future__ import annotations
 
 import logging
-import re
 import xml.etree.ElementTree as ET
 
 from workshop_video_brain.core.models.kdenlive import (
@@ -238,108 +237,6 @@ def apply_slip(project: KdenliveProject, intent: SlipClip) -> None:
                 intent.track_ref, intent.delta_frames, "synced" if linked else "none")
 
 
-_ANIMATION_KEY = re.compile(r"^(-?\d+|\d{2}:\d{2}:\d{2}\.\d{3})([^=\d:]?)=(.+)$")
-
-
-def _rebase_animation(text: str, offset: int, old_length: int, fps: float) -> str:
-    """Shift filter-local animation with its surviving source frames.
-
-    Pure translations preserve native interpolation. A cut through a curve bakes
-    supported easing at frame resolution before rebasing; unsupported spline
-    crops refuse the whole slide instead of silently changing the animation.
-    """
-    from workshop_video_brain.edit_mcp.pipelines.keyframes import (
-        Keyframe, _KIND_PARSE, _reverse_operator_lookup, build_keyframe_string,
-    )
-    from workshop_video_brain.edit_mcp.pipelines.easing import bake_keyframes, _interpolate
-
-    parts = [part.strip() for part in text.split(";") if part.strip()]
-    matches = [_ANIMATION_KEY.fullmatch(part) for part in parts]
-    if not any(matches):
-        return text
-    if not all(matches):
-        raise ValueError("a neighbour has an unrecognized animation; its timing cannot be preserved")
-    keys = []
-    for match in matches:
-        frame, tc = _parse_time(match[1], fps)
-        if frame < 0:
-            frame += old_length
-        keys.append((frame, tc, match[2], match[3]))
-    keys.sort(key=lambda item: item[0])
-    if keys[0][0] - offset >= 0:
-        return ";".join(f"{_format_time(frame - offset, tc, fps)}{op}={value}" for frame, tc, op, value in keys)
-    # Only the portion cut off the head needs a boundary value. The shared
-    # easing implementation explicitly rejects splines it cannot reproduce.
-    for kind, parse in _KIND_PARSE.items():
-        try:
-            parsed = [Keyframe(frame, parse(value), _reverse_operator_lookup(op)) for frame, _, op, value in keys]
-            break
-        except ValueError:
-            continue
-    else:
-        raise ValueError("a neighbour has animation values that cannot be cropped safely")
-    sampled = bake_keyframes(parsed)
-    boundary = sampled[0].value
-    for left, right in zip(sampled, sampled[1:]):
-        if left.frame <= offset <= right.frame:
-            boundary = _interpolate(left.value, right.value, (offset - left.frame) / (right.frame - left.frame))
-            break
-    else:
-        if offset >= sampled[-1].frame:
-            boundary = sampled[-1].value
-    rebased = [Keyframe(0, boundary)] + [Keyframe(k.frame - offset, k.value, k.easing) for k in sampled if k.frame > offset]
-    return build_keyframe_string(kind, rebased, fps=fps)
-
-
-def _slide_effect_updates(project, playlist, planned):
-    """Stage XML changes before touching either A/V lane (atomic on refusal)."""
-    from workshop_video_brain.edit_mcp.pipelines.clip_place import entry_length
-
-    track = str(project.playlists.index(playlist))
-    old = [e for e in playlist.entries if e.producer_id]
-    new = [e for e in planned if e.producer_id]
-    changed = {i: (a, b) for i, (a, b) in enumerate(zip(old, new))
-               if (a.in_point, a.out_point) != (b.in_point, b.out_point)}
-    fps = float(project.profile.fps)
-    updates = {}
-    for index, opaque in enumerate(project.opaque_elements):
-        if opaque.tag != "filter":
-            continue
-        root = ET.fromstring(opaque.xml_string)
-        if root.get("track") != track or not root.get("clip_index", "").isdigit():
-            continue
-        pair = changed.get(int(root.get("clip_index")))
-        if pair is None:
-            continue
-        before, after = pair
-        new_length = entry_length(after)
-        head = after.in_point - before.in_point
-        # MLT filter windows on a cut use SOURCE positions, while animation
-        # keys are relative to filter.in. Use the actual window origin, not
-        # just the slide delta (which double-shifts nonzero source in-points).
-        old_in, in_tc = _parse_time(root.get("in", "0"), fps)
-        old_out, out_tc = _parse_time(root.get("out", str(before.out_point)), fps)
-        full = ((root.get("in") is None and root.get("out") is None)
-                or (old_in == before.in_point and old_out == before.out_point))
-        new_in = after.in_point if full else max(old_in, after.in_point)
-        new_out = after.out_point if full else min(old_out, after.out_point)
-        if new_out < new_in:
-            updates[index] = None
-            continue
-        root.set("in", _format_time(new_in, in_tc, fps))
-        root.set("out", _format_time(new_out, out_tc, fps))
-        offset = new_in - old_in
-        for prop in root.findall("property"):
-            name, text = prop.get("name", ""), prop.text or ""
-            if name in ("kdenlive:zone_in", "kdenlive:zone_out"):
-                value, tc = _parse_time(text, fps)
-                prop.text = _format_time(max(0, min(new_length - 1, value - head)), tc, fps)
-            elif "=" in text:
-                prop.text = _rebase_animation(text, offset, old_out - old_in + 1, fps)
-        updates[index] = ET.tostring(root, encoding="unicode")
-    return updates
-
-
 def apply_slide(project: KdenliveProject, intent: SlideClip) -> None:
     from workshop_video_brain.edit_mcp.pipelines.clip_place import clip_start_frame, entry_length
 
@@ -364,16 +261,9 @@ def apply_slide(project: KdenliveProject, intent: SlideClip) -> None:
         audio = (_ops().plan_slide(linked[0].entries, linked[1], intent.delta_frames,
                                    intent.prev_source_frames, intent.next_source_frames)
                  if linked else None)
-        updates = _slide_effect_updates(project, playlist, video)
-        if linked:
-            updates.update(_slide_effect_updates(project, linked[0], audio))
-    except (ValueError, ET.ParseError, TypeError) as exc:
+    except ValueError as exc:
         logger.warning("SlideClip: %s -- skipped.", exc)
         return
-    project.opaque_elements = [
-        item.model_copy(update={"xml_string": updates[i]}) if i in updates else item
-        for i, item in enumerate(project.opaque_elements) if i not in updates or updates[i] is not None
-    ]
     playlist.entries = video
     if linked:
         linked[0].entries = audio

@@ -348,10 +348,13 @@ def subtitles_burn_in(
             else:
                 # Size the ASS canvas to the real video so font and margins are
                 # in output pixels, not scaled from a fixed 1920x1080 canvas.
-                asset = probe_media(media_input)
+                try:
+                    asset = probe_media(media_input)
+                    size = {"width": asset.width, "height": asset.height} if asset.width > 0 and asset.height > 0 else {}
+                except Exception:  # noqa: BLE001 - an unreadable probe keeps the 1920x1080 canvas
+                    size = {}
                 ass_path.write_text(
-                    st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style,
-                                  width=asset.width, height=asset.height),
+                    st.srt_to_ass(srt.read_text(encoding="utf-8-sig"), style=subtitle_style, **size),
                     encoding="utf-8",
                 )
 

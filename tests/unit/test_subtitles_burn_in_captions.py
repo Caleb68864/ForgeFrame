@@ -128,3 +128,19 @@ def test_srt_burn_in_sizes_the_ass_canvas_to_the_video(tmp_path, monkeypatch):
     result = call_tool(subtitle_track.subtitles_burn_in, str(ws), str(media))
     assert result["status"] == "success", result
     assert "PlayResX: 360" in seen[0] and "PlayResY: 640" in seen[0]
+
+
+def test_srt_burn_in_falls_back_when_probe_fails(tmp_path, monkeypatch):
+    ws, media = _workspace(tmp_path)
+    (ws / "reports").mkdir()
+    (ws / "reports" / "x.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\ncue\n", encoding="utf-8")
+    seen: list[str] = []
+    _mock_burn(monkeypatch, seen)
+
+    def boom(_):
+        raise RuntimeError("ffprobe missing")
+
+    monkeypatch.setattr(subtitle_track, "probe_media", boom)
+    result = call_tool(subtitle_track.subtitles_burn_in, str(ws), str(media))
+    assert result["status"] == "success", result
+    assert "PlayResX: 1920" in seen[0]

@@ -279,5 +279,5 @@
 
 - Workspace `subtitles_burn_in` (SRT mode) sizes the ASS canvas to the probed input resolution instead of a fixed 1920x1080, as file burn-in already does. Word-caption mode already did.
 - Replay producers receive a known source `length`, so the dissolve planner can use outgoing handles; a segment that starts past a known source end is refused and out-points are clamped to it. Unknown lengths keep the old behaviour.
-- `SlideClip` stages both linked lanes before changing anything. Filter in/out use source coordinates; animation keys are filter-local and are rebased with the surviving frames. Supported curves are baked at the cut; an unsupported spline crop refuses the whole slide (skipped, nothing changed).
+- Not brought over: the salvage branch's `SlideClip` filter/animation rebasing. Review found it freezes end-anchored (negative) keys at the old length, bakes or refuses windowless filters that need no change, and its tests pass without it. It stays on `salvage/2026-11-22` for a redesign.
 - The test harness `with_display` honours `QT_QPA_PLATFORM=offscreen` before falling back to `xvfb-run`.
