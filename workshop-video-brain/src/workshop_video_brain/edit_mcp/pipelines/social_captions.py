@@ -41,6 +41,14 @@ def workspace_words(workspace_root: Path, source: Path | None = None) -> list[Ca
     return words
 
 
+def _readable(path: Path) -> bool:
+    try:
+        Transcript.from_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def safe_clip_id(value: object, index: int) -> str:
     """Return a filename-safe clip id with a stable fallback."""
     candidate = str(value) if value is not None else ""
@@ -66,7 +74,8 @@ def write_clip_captions(
     get_preset(preset)
     root = Path(workspace_root)
     if source is None:
-        found = sorted(path.name for path in (root / "transcripts").glob("*_transcript.json"))
+        found = sorted(path.name for path in (root / "transcripts").glob("*_transcript.json")
+                       if _readable(path))
         if len(found) > 1:
             raise ValueError(
                 f"transcripts exist ({', '.join(found)}), but captions need to know which recording the clips "
@@ -116,7 +125,13 @@ def add_caption_files(workspace_root: Path, preset: str) -> dict:
         source = infer_source(manifest_path, manifest)
     except ValueError:
         source = None  # several candidates: write_clip_captions refuses only if transcripts are ambiguous too
-    records = write_clip_captions(root, manifest, preset, source=source)
+    try:
+        records = write_clip_captions(root, manifest, preset, source=source)
+        warning = None
+    except ValueError as exc:
+        # The package's clip times come from every transcript, so with several
+        # recordings no single one fits: write no captions rather than wrong ones.
+        records, warning = [], str(exc)
     records_by_index = {record["index"]: record for record in records}
     for index, clip in enumerate(manifest):
         clip.pop("caption_file", None)
@@ -125,6 +140,7 @@ def add_caption_files(workspace_root: Path, preset: str) -> dict:
     atomic_write_text(manifest_path, json.dumps(manifest, indent=2))
     return {
         "caption_preset": preset,
+        **({"caption_warning": warning} if warning else {}),
         "caption_files": records,
         "clips_without_words": [
             clip.get("clip_id") or f"clip_{index + 1}"

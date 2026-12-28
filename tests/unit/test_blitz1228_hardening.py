@@ -59,11 +59,21 @@ def test_add_caption_files_uses_source_video_from_manifest(tmp_path: Path):
     assert "ALPHA" in text and "BRAVO" not in text
 
 
-def test_add_caption_files_ambiguous_source_refuses(tmp_path: Path):
+def test_add_caption_files_ambiguous_source_writes_none_and_warns(tmp_path: Path):
     _two_recordings(tmp_path)
     _manifest(tmp_path, [CLIP])  # two videos in media/raw, nothing names one
-    with pytest.raises(ValueError, match="which recording"):
-        add_caption_files(tmp_path, "pop")
+    result = add_caption_files(tmp_path, "pop")
+    assert result["caption_files"] == [] and "which recording" in result["caption_warning"]
+    assert result["clips_without_words"] == ["c1"]
+    assert "caption_file" not in json.loads((tmp_path / "reports/social/clips_manifest.json").read_text())[0]
+
+
+def test_corrupt_transcript_does_not_count_as_a_second_recording(tmp_path: Path):
+    (tmp_path / "transcripts").mkdir()
+    _transcript(tmp_path / "transcripts" / "a_transcript.json", "ALPHA")
+    (tmp_path / "transcripts" / "bad_transcript.json").write_bytes(b"not json")
+    records = write_clip_captions(tmp_path, [CLIP], "pop")
+    assert "ALPHA" in (tmp_path / records[0]["caption_file"]).read_text(encoding="utf-8")
 
 
 def test_social_render_clip_id_cannot_escape_output_folder(tmp_path: Path, monkeypatch):
@@ -79,14 +89,15 @@ def test_social_render_clip_id_cannot_escape_output_folder(tmp_path: Path, monke
     manifest = _manifest(ws, [{"clip_id": "../../../escaped", "start_seconds": 0, "end_seconds": 3}])
     source = tmp_path / "source.mp4"
     source.write_bytes(b"s")
-    monkeypatch.setattr(probe, "probe_media", lambda p: SimpleNamespace(duration_seconds=30.0, width=360, height=640))
+    monkeypatch.setattr(probe, "probe_media", lambda p: SimpleNamespace(duration_seconds=30.0, width=360, height=640, fps=30.0, has_audio=True, audio_codec="aac", sample_rate=48000, channels=2))
 
     def fake_reframe(src, out, *a, **k):
         Path(out).write_bytes(b"v")
         return {"result": SimpleNamespace(success=True, stderr_tail=""), "focus_x": 0.5}
 
     monkeypatch.setattr(reframe, "reframe_file", fake_reframe)
-    call_tool(media_render_social_clips, source=str(source), manifest_path=str(manifest), output_dir=str(out_dir))
+    result = call_tool(media_render_social_clips, source=str(source), manifest_path=str(manifest), output_dir=str(out_dir))
+    assert result["status"] == "success", result
     assert list(out_dir.glob("*escaped*.mp4"))
     assert [p for p in tmp_path.rglob("*.mp4") if p != source and out_dir not in p.parents] == []
 
