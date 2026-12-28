@@ -16,6 +16,7 @@ from workshop_video_brain.edit_mcp.server.errors import (
 )
 from workshop_video_brain.edit_mcp.server.tools_helpers import _ok
 from workshop_video_brain.edit_mcp.pipelines.social_source import infer_source
+from workshop_video_brain.edit_mcp.pipelines.social_captions import safe_clip_id
 
 
 @mcp.tool()
@@ -110,7 +111,7 @@ def media_render_social_clips(source: str = "", manifest_path: str = "", output_
             continue
         out = None
         try:
-            out = resolve_output(src, str(Path(folder) / f"{clip_id}_{src.stem}.mp4"), overwrite=overwrite)
+            out = resolve_output(src, str(Path(folder) / f"{safe_clip_id(clip_id, i + 1)}_{src.stem}.mp4"), overwrite=overwrite)
             done = reframe_file(src, out, aspect or clip.get("aspect_ratio") or "9:16", mode,
                                 height=height, start=start, duration=end - start)
             if not done["result"].success:

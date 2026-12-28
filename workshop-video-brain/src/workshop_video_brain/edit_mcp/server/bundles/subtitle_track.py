@@ -25,6 +25,7 @@ import tempfile
 from pathlib import Path
 
 from workshop_video_brain.server import mcp
+from workshop_video_brain.core.utils.paths import plain_filename
 from workshop_video_brain.edit_mcp.server.errors import (  # hardening pass 1
     tool_guard,
     err,
@@ -236,6 +237,11 @@ def subtitles_burn_in(
         ws = Path(workspace_path)
         if not ws.is_dir():
             return invalid_input(f"Workspace path is not a directory: {workspace_path}", suggestion="Pass an existing workspace directory (the folder that holds workspace.yaml).", path=workspace_path)
+        if output_name:
+            try:
+                plain_filename(output_name)
+            except ValueError as exc:
+                return invalid_input(str(exc), suggestion="Pass just a file name; the file is written under media/processed/.")
         if not shutil.which("ffmpeg"):
             return missing_binary("ffmpeg", "apt install ffmpeg (Debian/Ubuntu) or brew install ffmpeg (macOS).")
 

@@ -13,6 +13,7 @@ from workshop_video_brain.edit_mcp.pipelines.caption_ass import (
     words_to_ass,
 )
 from workshop_video_brain.core.utils.paths import safe_filename
+from workshop_video_brain.edit_mcp.pipelines.social_source import infer_source
 from workshop_video_brain.workspace.safe_write import atomic_write_text
 
 
@@ -40,7 +41,7 @@ def workspace_words(workspace_root: Path, source: Path | None = None) -> list[Ca
     return words
 
 
-def _safe_clip_id(value: object, index: int) -> str:
+def safe_clip_id(value: object, index: int) -> str:
     """Return a filename-safe clip id with a stable fallback."""
     candidate = str(value) if value is not None else ""
     safe = re.sub(r"[^A-Za-z0-9_-]", "", candidate)
@@ -53,15 +54,29 @@ def write_clip_captions(
     preset: str,
     width: int = 1080,
     height: int = 1920,
+    source: Path | None = None,
 ) -> list[dict]:
-    """Write ASS files containing words shifted to each clip's zero time."""
+    """Write ASS files containing words shifted to each clip's zero time.
+
+    Clip times are positions in one recording, so *source* names the recording
+    whose transcript is used. With several transcripts and no *source* the
+    words of different recordings would overlap on one timeline; that raises
+    ``ValueError`` instead of merging them.
+    """
     get_preset(preset)
     root = Path(workspace_root)
-    words = workspace_words(root)
+    if source is None:
+        found = sorted(path.name for path in (root / "transcripts").glob("*_transcript.json"))
+        if len(found) > 1:
+            raise ValueError(
+                f"transcripts exist ({', '.join(found)}), but captions need to know which recording the clips "
+                "come from; set source_video on the clips to one video file, or keep a single video in media/raw/"
+            )
+    words = workspace_words(root, source=source)
     output_dir = root / "reports" / "social"
     records: list[dict] = []
     for index, clip in enumerate(clips, start=1):
-        clip_id = _safe_clip_id(clip.get("clip_id"), index)
+        clip_id = safe_clip_id(clip.get("clip_id"), index)
         start = clip["start_seconds"]
         end = clip["end_seconds"]
         shifted = shift_words(words, start, end)
@@ -97,7 +112,11 @@ def add_caption_files(workspace_root: Path, preset: str) -> dict:
     if any(not isinstance(clip, dict) for clip in manifest):
         raise ValueError("clips manifest entries must be objects")
 
-    records = write_clip_captions(root, manifest, preset)
+    try:
+        source = infer_source(manifest_path, manifest)
+    except ValueError:
+        source = None  # several candidates: write_clip_captions refuses only if transcripts are ambiguous too
+    records = write_clip_captions(root, manifest, preset, source=source)
     records_by_index = {record["index"]: record for record in records}
     for index, clip in enumerate(manifest):
         clip.pop("caption_file", None)
